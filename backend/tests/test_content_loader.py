@@ -106,3 +106,37 @@ def test_too_small_ordering_or_match_pairs_rejected(tree, question):
     problems = problems_of(tree)
     assert len(problems) == 1
     assert "at least 2" in problems[0]
+
+
+def test_failed_concept_does_not_cascade(tree):
+    # alpha is depended on by beta and listed by world w1; a bad date must give 1 problem.
+    alpha = tree / "concepts" / "alpha.md"
+    alpha.write_text(
+        alpha.read_text(encoding="utf-8").replace("2026-01-01", "not-a-date"),
+        encoding="utf-8",
+    )
+    problems = problems_of(tree)
+    assert len(problems) == 1
+    assert "alpha.md" in problems[0]
+
+
+def test_duplicate_concept_still_reports_its_own_faults(tree):
+    write_concept(tree, "alpha", prereqs="[nope]", folder="sub")
+    problems = problems_of(tree)
+    assert len(problems) == 2
+    assert any("duplicate concept id 'alpha'" in p for p in problems)
+    assert any("dangling prerequisite 'nope'" in p for p in problems)
+
+
+def test_utf8_bom_file_loads(tree):
+    alpha = tree / "concepts" / "alpha.md"
+    alpha.write_bytes(b"\xef\xbb\xbf" + alpha.read_bytes())
+    catalog = load_catalog(tree)
+    assert "alpha" in catalog.concepts
+
+
+def test_undecodable_file_reported_not_raised(tree):
+    (tree / "concepts" / "bad.md").write_bytes(b"\xff\xfe\x00 not utf-8")
+    problems = problems_of(tree)
+    assert len(problems) == 1
+    assert "bad.md" in problems[0]
