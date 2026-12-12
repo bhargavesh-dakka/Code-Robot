@@ -1,0 +1,33 @@
+id: deployment
+title: "Deployment"
+order: 9
+status: locked
+concept_names:
+  - "Docker"
+  - "Docker Compose"
+  - "CI/CD Pipelines"
+  - "GitHub Actions"
+  - "Eval Gates in CI"
+  - "Environment Configs"
+  - "Cloud Deployment (AWS / GCP / Azure)"
+  - "Serverless Functions"
+  - "Infrastructure as Code"
+  - "Health Checks"
+  - "Alerts and Dashboards"
+  - "Prompt Versioning"
+  - "Rollbacks"
+  - "Canary Releases"
+  - "Blue/Green Deployments"
+  - "Rolling Deployments"
+  - "Kubernetes Basics"
+  - "Autoscaling"
+  - "GPU Instances"
+  - "Ollama for Local Models"
+  - "Feature Flags"
+  - "Model Versioning"
+  - "Model Registry"
+  - "Experiment Tracking with MLflow"
+  - "Pipeline Orchestration with Airflow"
+  - "Container Image Scanning"
+  - "Dependency Scanning"
+concepts: []

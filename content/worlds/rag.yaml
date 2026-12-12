@@ -1,0 +1,27 @@
+id: rag
+title: "RAG"
+order: 3
+status: locked
+concept_names:
+  - "Data Collection and Ingestion"
+  - "Document Parsing"
+  - "Chunking Strategies"
+  - "Embeddings"
+  - "Cosine Similarity"
+  - "Vector Databases"
+  - "pgvector"
+  - "Metadata Filtering"
+  - "BM25 Keyword Search"
+  - "Hybrid Search"
+  - "Reranking"
+  - "RAG vs Fine-tuning"
+  - "Cost Optimization"
+  - "Hallucinations"
+  - "HNSW Indexes"
+  - "Query Rewriting"
+  - "HyDE"
+  - "Contextual Retrieval"
+  - "Parent-Child Chunking"
+  - "GraphRAG"
+  - "MRR and nDCG"
+concepts: []

@@ -1,0 +1,33 @@
+id: ai-system-design
+title: "AI System Design"
+order: 4
+status: locked
+concept_names:
+  - "Load Balancing"
+  - "Model Routing"
+  - "Streaming Responses"
+  - "Time to First Token"
+  - "Token Budgets"
+  - "Context Window Management"
+  - "Provider Rate Limits"
+  - "Timeouts"
+  - "Circuit Breakers"
+  - "Async Job Pipelines"
+  - "Multi-tenant Design"
+  - "Agentic RAG"
+  - "Citations"
+  - "Recall@k"
+  - "Model Fallbacks"
+  - "LLM Gateways (LiteLLM)"
+  - "Semantic Caching"
+  - "Prefix Caching"
+  - "Load Shedding"
+  - "Single-flight Locks"
+  - "Throughput vs Latency"
+  - "Inference Serving with vLLM"
+  - "Continuous Batching"
+  - "PagedAttention"
+  - "Speculative Decoding"
+  - "GPU vs API Cost"
+  - "Batch Inference"
+concepts: []

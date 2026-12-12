@@ -1,0 +1,35 @@
+id: llms
+title: "LLMs"
+order: 2
+status: live
+concept_names:
+  - "Tokenization"
+  - "Transformer Architecture"
+  - "Self-Attention"
+  - "Context Windows"
+  - "Temperature and Top-p"
+  - "Prompt Engineering"
+  - "System Prompts"
+  - "Few-shot Prompting"
+  - "Structured Outputs"
+  - "Prompt Caching"
+  - "Cache-friendly Prompt Order"
+  - "Token Pricing"
+  - "Token Estimation"
+  - "CDNs"
+  - "Grounding with IDs"
+  - "Model Selection"
+  - "KV Cache"
+  - "Chain of Thought"
+  - "Reasoning Models"
+  - "Multimodal Inputs"
+  - "Open vs Closed Models"
+  - "Free LLM APIs"
+  - "Fine-tuning with LoRA"
+  - "QLoRA"
+  - "Quantization"
+  - "Distillation"
+concepts:
+  - tokenization
+  - context-windows
+  - temperature-and-top-p

@@ -1,0 +1,21 @@
+id: python-foundations
+title: "Python and Dev Foundations"
+order: 1
+status: locked
+concept_names:
+  - "Async Programming"
+  - "OOP"
+  - "Error Handling"
+  - "Clean Code"
+  - "Type Hints"
+  - "Logging"
+  - "Unit Testing with pytest"
+  - "Integration Testing"
+  - "Git and GitHub"
+  - "uv"
+  - "Ruff"
+  - "mypy"
+  - "AI Coding Assistants (Claude Code)"
+  - "Blocking Calls in Async Code"
+  - "Linux and the Terminal"
+concepts: []
