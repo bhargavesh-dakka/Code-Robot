@@ -1,0 +1,7 @@
+.superpowers/
+backend/.venv/
+node_modules/
+.next/
+*.db
+__pycache__/
+.pytest_cache/
