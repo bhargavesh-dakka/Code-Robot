@@ -109,6 +109,9 @@ Public audience beginners→professionals; lessons + quizzes + guided mini-labs;
 - "Last verified" dates and source links on every lesson.
 - Mixed question types listed above; hearts system.
 - Pinned versions: the builder may **downgrade** a library if the latest blocks something, and must record the change and reason in this doc.
+  - Recorded deviation (2026-12-12): dev dependency `httpx 0.29.0` replaced by `httpx2 2.18.1`. Starlette 1.10.0's `TestClient` emits a deprecation warning with `httpx`; `httpx2` (listed in Starlette's own `full` extra) keeps test output clean.
+- Game balance defaults (builder's call, tunable in `backend/app/game/rules.py`): 5 hearts, +1 heart per 30 minutes, 10 XP first try / 5 XP retry, 100 XP per level, boss = up to 10 questions, pass at 80%, 50 XP once per world badge. Labs cost no hearts and give no XP; placement completes concepts without XP.
+- Real mode ships for **Groq (free tier)** and **OpenAI** only; see `docs/real-mode-providers.md` for the CORS evidence and what remains unverified without a key.
 - Folder layout and the specific supporting libraries above.
 
 ## Left to the builder

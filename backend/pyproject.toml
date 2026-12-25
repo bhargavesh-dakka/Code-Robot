@@ -18,6 +18,9 @@ dev = [
     "httpx2==2.18.1",
 ]
 
+[tool.setuptools]
+packages = ["app", "app.api", "app.content", "app.db", "app.game"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

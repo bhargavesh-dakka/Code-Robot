@@ -1,0 +1,12 @@
+node_modules
+.next
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.pytest-runtime-*
+backend/*.db
+frontend/e2e/.tmp
+frontend/playwright-report
+frontend/test-results
+.git
+.superpowers
