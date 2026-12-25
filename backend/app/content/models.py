@@ -1,7 +1,7 @@
 """Pydantic v2 models for authored content (worlds, concepts, questions)."""
 
 from datetime import date
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -102,8 +102,36 @@ class World(_Strict):
     concepts: list[str] = Field(default_factory=list)  # authored concept ids
 
 
+class RealModeSpec(_Strict):
+    prompt_template: str
+
+
+class LabStep(_Strict):
+    id: str
+    prompt: str
+    question: Annotated[Ordering | FillBlank, Field(discriminator="type")]
+    mock_output: str
+
+
+class Lab(_Strict):
+    id: str
+    title: str
+    concept_id: str
+    intro_md: str = ""
+    steps: list[LabStep]
+    real_mode: RealModeSpec | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "Lab":
+        if not self.steps:
+            raise ValueError("a lab needs at least 1 step")
+        step_ids = [step.id for step in self.steps]
+        if len(set(step_ids)) != len(step_ids):
+            raise ValueError("lab step ids must be unique")
+        return self
+
+
 class Catalog(_Strict):
     worlds: dict[str, World]
     concepts: dict[str, Concept]
-    # Retype to dict[str, Lab] once Lab exists (Task 8); always empty until then.
-    labs: dict[str, Any] = Field(default_factory=dict)
+    labs: dict[str, Lab] = Field(default_factory=dict)

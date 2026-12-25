@@ -46,3 +46,10 @@ class Badge(Base):
     player_id: Mapped[str] = mapped_column(ForeignKey("players.id"), primary_key=True)
     badge_id: Mapped[str] = mapped_column(String(200), primary_key=True)
     earned_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class PlacementAttempt(Base):
+    __tablename__ = "placement_attempts"
+
+    player_id: Mapped[str] = mapped_column(ForeignKey("players.id"), primary_key=True)
+    taken_at: Mapped[datetime] = mapped_column(DateTime)

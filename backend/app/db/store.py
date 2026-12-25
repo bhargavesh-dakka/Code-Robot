@@ -8,7 +8,7 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Badge, ConceptCompletion, Player, QuestionResult
+from app.db.models import Badge, ConceptCompletion, PlacementAttempt, Player, QuestionResult
 from app.game.rules import (
     MAX_HEARTS,
     level_for_xp,
@@ -139,6 +139,39 @@ class Store:
         player.last_active_day = moment.date()
         self.session.commit()
         return AnswerOutcome(gained, player.hearts, False)
+
+    def mark_question_solved(
+        self, player_id: str, question_id: str, now: datetime | None = None
+    ) -> bool:
+        """Records a solve without XP, hearts or streak (labs). True if newly solved."""
+        result = self.session.get(QuestionResult, (player_id, question_id))
+        if result is not None and result.solved_at is not None:
+            return False
+        if result is None:
+            self.session.add(
+                QuestionResult(
+                    player_id=player_id,
+                    question_id=question_id,
+                    first_try_correct=True,
+                    solved_at=_naive_utc(now),
+                )
+            )
+        else:
+            result.solved_at = _naive_utc(now)
+        self.session.commit()
+        return True
+
+    def placement_taken(self, player_id: str) -> bool:
+        return self.session.get(PlacementAttempt, player_id) is not None
+
+    def record_placement(
+        self, player_id: str, concept_ids: set[str], now: datetime | None = None
+    ) -> None:
+        """Marks the placement as taken and completes concepts without awarding XP."""
+        self.session.add(PlacementAttempt(player_id=player_id, taken_at=_naive_utc(now)))
+        self.session.commit()
+        for concept_id in sorted(concept_ids):
+            self.complete_concept(player_id, concept_id, now)
 
     def add_xp(self, player_id: str, amount: int, now: datetime | None = None) -> None:
         player = self._player(player_id)

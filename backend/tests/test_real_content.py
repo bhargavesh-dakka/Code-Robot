@@ -41,3 +41,10 @@ def test_sample_lessons_are_well_formed():
         assert len(concept.questions) >= 2
         assert len({q.type for q in concept.questions}) >= 2
         assert concept.sources
+
+
+def test_sample_lab_is_wired_to_tokenization():
+    catalog = load_catalog(CONTENT_DIR)
+    assert catalog.concepts["tokenization"].lab == "sample-tokenizer-lab"
+    assert catalog.labs["sample-tokenizer-lab"].concept_id == "tokenization"
+

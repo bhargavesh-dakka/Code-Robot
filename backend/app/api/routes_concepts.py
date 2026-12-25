@@ -1,12 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from app.api.deps import current_player, get_catalog, get_store
+from app.api.deps import current_player, get_catalog, get_store, require_unlocked
 from app.content.models import Catalog
 from app.db.models import Player
 from app.db.store import Store
 from app.game.grading import InvalidAnswer, grade, public_view
-from app.game.rules import unlocked_concepts
 
 router = APIRouter(prefix="/api/concepts")
 
@@ -26,8 +25,7 @@ def get_concept(
     concept = catalog.concepts.get(concept_id)
     if concept is None:
         raise HTTPException(404, "unknown concept")
-    if concept_id not in unlocked_concepts(catalog, store.completed_concepts(player.id)):
-        raise HTTPException(403, "prerequisites not completed")
+    require_unlocked(catalog, store, player, concept_id)
     return {
         "id": concept.id,
         "world": concept.world,
@@ -55,8 +53,7 @@ def answer_question(
     concept = catalog.concepts.get(concept_id)
     if concept is None:
         raise HTTPException(404, "unknown concept")
-    if concept_id not in unlocked_concepts(catalog, store.completed_concepts(player.id)):
-        raise HTTPException(403, "prerequisites not completed")
+    require_unlocked(catalog, store, player, concept_id)
     question = next((q for q in concept.questions if q.id == body.question_id), None)
     if question is None:
         raise HTTPException(404, "unknown question")

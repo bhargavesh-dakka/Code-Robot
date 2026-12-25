@@ -1,7 +1,8 @@
 """Load and validate the content tree into a Catalog.
 
-Layout: <content_dir>/worlds/*.yaml and <content_dir>/concepts/**/<id>.md
-(YAML front matter between `---` lines, then the Markdown lesson body).
+Layout: <content_dir>/worlds/*.yaml, <content_dir>/concepts/**/<id>.md
+(YAML front matter between `---` lines, then the Markdown lesson body) and
+<content_dir>/labs/*.yaml.
 """
 
 import re
@@ -11,7 +12,7 @@ from typing import Any, TypeVar
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from app.content.models import Catalog, Concept, World
+from app.content.models import Catalog, Concept, Lab, World
 
 M = TypeVar("M", bound=BaseModel)
 _RAW_ID = re.compile(r"^id:\s*['\"]?([^\s'\"#]+)", re.MULTILINE)
@@ -92,6 +93,8 @@ def load_catalog(content_dir: Path) -> Catalog:
     all_concepts: list[Concept] = []  # includes duplicate-id concepts, so their faults are reported
     failed_worlds: set[str] = set()
     failed_concepts: set[str] = set()
+    failed_labs: set[str] = set()
+    labs: dict[str, Lab] = {}
 
     for path in sorted((content_dir / "worlds").glob("*.yaml")):
         text = _read_text(path, problems)
@@ -130,7 +133,31 @@ def load_catalog(content_dir: Path) -> Catalog:
         else:
             concepts[concept.id] = concept
 
+    for path in sorted((content_dir / "labs").glob("*.yaml")):
+        text = _read_text(path, problems)
+        if text is None:
+            continue
+        data = _read_yaml(path, text, problems)
+        lab = _validate(Lab, data, path, problems)
+        if lab is None:
+            if (rid := _raw_id(data, text)) is not None:
+                failed_labs.add(rid)
+            continue
+        if lab.id in labs:
+            problems.append(f"{path.name}: duplicate lab id '{lab.id}'")
+        else:
+            labs[lab.id] = lab
+
     question_ids: dict[str, str] = {}
+
+    def claim_question(question_id: str, owner: str, label: str) -> None:
+        if question_id in question_ids:
+            problems.append(
+                f"{label}: duplicate question id '{question_id}' (also in '{question_ids[question_id]}')"
+            )
+        else:
+            question_ids[question_id] = owner
+
     for concept in all_concepts:
         if not concept.sources:
             problems.append(f"concept '{concept.id}': sources must not be empty")
@@ -139,14 +166,16 @@ def load_catalog(content_dir: Path) -> Catalog:
         for pre in concept.prerequisites:
             if pre not in concepts and pre not in failed_concepts:
                 problems.append(f"concept '{concept.id}': dangling prerequisite '{pre}'")
+        if concept.lab is not None and concept.lab not in labs and concept.lab not in failed_labs:
+            problems.append(f"concept '{concept.id}': unknown lab '{concept.lab}'")
         for q in concept.questions:
-            if q.id in question_ids:
-                problems.append(
-                    f"concept '{concept.id}': duplicate question id '{q.id}' "
-                    f"(also in '{question_ids[q.id]}')"
-                )
-            else:
-                question_ids[q.id] = concept.id
+            claim_question(q.id, concept.id, f"concept '{concept.id}'")
+
+    for lab in labs.values():
+        if lab.concept_id not in concepts and lab.concept_id not in failed_concepts:
+            problems.append(f"lab '{lab.id}': unknown concept '{lab.concept_id}'")
+        for step in lab.steps:
+            claim_question(step.question.id, lab.id, f"lab '{lab.id}'")
 
     for world in worlds.values():
         for cid in world.concepts:
@@ -164,4 +193,4 @@ def load_catalog(content_dir: Path) -> Catalog:
 
     if problems:
         raise ContentError(problems)
-    return Catalog(worlds=worlds, concepts=concepts)
+    return Catalog(worlds=worlds, concepts=concepts, labs=labs)

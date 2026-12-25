@@ -1,0 +1,33 @@
+# SAMPLE: placeholder lab used to exercise the engine; real labs are authored later.
+id: sample-tokenizer-lab
+title: "Tokenizer pipeline"
+concept_id: tokenization
+intro_md: |
+  Walk through what happens to a sentence before a model reads it.
+  Outputs shown here are **scripted examples**, not produced by a real model.
+steps:
+  - id: order-the-pipeline
+    prompt: "Put the text-to-model pipeline in the right order."
+    question:
+      id: q-lab-tokenization-1
+      type: ordering
+      prompt: "Arrange the steps from raw text to model input."
+      items:
+        - "Raw text arrives"
+        - "The tokenizer splits it into tokens"
+        - "Each token is mapped to an integer ID"
+        - "The model receives the IDs"
+    mock_output: |
+      > text:   "Tokenization is fun"
+      > tokens: ["Token", "ization", " is", " fun"]
+      > ids:    [5678, 2734, 318, 1257]   (illustrative values)
+  - id: count-with-the-right-tokenizer
+    prompt: "Complete the rule of thumb for counting tokens."
+    question:
+      id: q-lab-tokenization-2
+      type: fill_blank
+      prompt: "To get an accurate token count, use the ___ of the model you plan to call."
+      accepted: [tokenizer]
+    mock_output: |
+      > same text, tokenizer A: 4 tokens
+      > same text, tokenizer B: 5 tokens   (counts differ between tokenizers)

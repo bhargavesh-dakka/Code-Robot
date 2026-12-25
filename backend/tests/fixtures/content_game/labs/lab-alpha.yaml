@@ -1,0 +1,15 @@
+id: lab-alpha
+title: Alpha Lab
+concept_id: alpha
+intro_md: "Practice **alpha** hands-on."
+steps:
+  - id: s1
+    prompt: "Arrange the pipeline"
+    question: {id: q-lab-1, type: ordering, prompt: "Order the steps", items: [load, split, embed]}
+    mock_output: "loaded 3 docs"
+  - id: s2
+    prompt: "Complete the call"
+    question: {id: q-lab-2, type: fill_blank, prompt: "Call ___ to encode text", accepted: [encode]}
+    mock_output: "[101, 2023, 102]"
+real_mode:
+  prompt_template: "Say hello"

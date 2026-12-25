@@ -5,7 +5,7 @@ world: llms
 title: Tokenization
 prerequisites: []
 difficulty: beginner
-lab: null
+lab: sample-tokenizer-lab
 sources:
   - {title: "Hugging Face Transformers: Tokenization algorithms", url: "https://huggingface.co/docs/transformers/tokenizer_summary"}
   - {title: "Claude docs: Token counting", url: "https://platform.claude.com/docs/en/build-with-claude/token-counting"}

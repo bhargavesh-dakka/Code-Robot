@@ -4,7 +4,7 @@ world: w1
 title: Alpha
 prerequisites: []
 difficulty: beginner
-lab: null
+lab: lab-alpha
 sources:
   - {title: Spec, url: "https://example.com/spec"}
 last_verified: 2026-01-01

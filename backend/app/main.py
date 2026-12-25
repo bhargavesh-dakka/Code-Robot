@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import routes_concepts, routes_profile, routes_worlds
+from app.api import routes_concepts, routes_labs, routes_placement, routes_profile, routes_worlds
 from app.config import Settings
 from app.content.loader import load_catalog
 from app.db.session import make_engine, make_session_factory, run_migrations
@@ -32,5 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(routes_worlds.router)
     app.include_router(routes_concepts.router)
+    app.include_router(routes_labs.router)
+    app.include_router(routes_placement.router)
     app.include_router(routes_profile.router)
     return app
