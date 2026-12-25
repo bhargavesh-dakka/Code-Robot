@@ -1,7 +1,7 @@
 # AI Engineering Arcade — Design
 
 Date: 2026-12-11
-Status: draft v2 (builder check done, user answers folded in), awaiting approval
+Status: approved v2 (builder check done, user answers folded in)
 
 ## Intent and why
 
