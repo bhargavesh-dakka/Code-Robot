@@ -1,5 +1,4 @@
 ---
-# SAMPLE: placeholder lesson used to exercise the engine; the real LLMs world is authored later.
 id: temperature-and-top-p
 world: llms
 title: Temperature and Top-p
@@ -7,41 +6,64 @@ prerequisites: [tokenization, context-windows]
 difficulty: intermediate
 lab: null
 sources:
-  - {title: "Hugging Face Transformers: GenerationConfig (temperature, top_p)", url: "https://huggingface.co/docs/transformers/main_classes/text_generation"}
-  - {title: "Holtzman et al.: The Curious Case of Neural Text Degeneration (nucleus sampling)", url: "https://arxiv.org/abs/1904.09751"}
-last_verified: 2026-12-12
+  - {title: "Hugging Face blog: How to generate text with different decoding methods", url: "https://huggingface.co/blog/how-to-generate"}
+  - {title: "Hugging Face Transformers: Generation strategies", url: "https://huggingface.co/docs/transformers/generation_strategies"}
+  - {title: "Google Cloud docs: Content generation parameters (Gemini)", url: "https://docs.cloud.google.com/gemini/platform/models/capabilities/content-generation-parameters"}
+last_verified: 2026-12-25
 questions:
-  - id: q-temperature-top-p-1
+  - id: q-temperature-and-top-p-1
     type: multiple_choice
-    prompt: "What does top-p (nucleus) sampling do?"
+    prompt: "You lower the temperature from a high value to a low one. What happens to the next-token probabilities?"
     options:
-      - "Samples only from the smallest set of most probable tokens whose probabilities add up to p"
-      - "Always picks the single most likely token"
-      - "Multiplies every token probability by p"
-      - "Limits the reply to p tokens"
+      - "All tokens become equally likely"
+      - "The vocabulary shrinks to the 50 most common tokens"
+      - "The distribution sharpens, so likely tokens become even more likely"
+      - "The model stops using probabilities and looks words up in a dictionary"
+    correct: 2
+  - id: q-temperature-and-top-p-2
+    type: fill_blank
+    prompt: "Always picking the single most probable next token is called ___ decoding."
+    accepted: [greedy, "greedy search"]
+  - id: q-temperature-and-top-p-3
+    type: multiple_choice
+    prompt: "Next-token probabilities are Paris 0.60, Lyon 0.25, Nice 0.10, Zebra 0.05. With top-p set to 0.8, which tokens can be sampled?"
+    options:
+      - "Paris and Lyon"
+      - "Paris only"
+      - "Paris, Lyon and Nice"
+      - "All four tokens"
     correct: 0
-  - id: q-temperature-top-p-2
-    type: match_pairs
-    prompt: "Match each setting to its typical effect."
-    pairs:
-      - ["Low temperature", "More predictable output"]
-      - ["High temperature", "More varied output"]
-      - ["Low top-p", "Fewer candidate tokens"]
+  - id: q-temperature-and-top-p-4
+    type: multiple_choice
+    prompt: "Which setting is the better starting point for a task that needs predictable, non-creative output, such as extracting fields from text?"
+    options:
+      - "A high temperature, to encourage variety"
+      - "A low temperature"
+      - "Any value, since temperature never changes the output"
+      - "A temperature of exactly 2, the standard for extraction"
+    correct: 1
 ---
-# Temperature and Top-p
+At every step an LLM produces a **probability distribution** over its whole vocabulary: a score between 0 and 1 for each possible next token, all adding up to 1. **Decoding** is the rule for turning that distribution into one chosen token. Temperature and top-p are two common knobs on that rule.
 
-When a model picks the next token it first gets a probability for every token in
-its vocabulary. Two common settings shape how it samples from them.
+## Why it matters
 
-**Temperature** rescales those probabilities before sampling. Lower values make
-the likeliest tokens even more dominant and the output more predictable. Higher
-values flatten the distribution and make output more varied.
+The same prompt can give different answers depending on how tokens are chosen. Knowing the knobs helps you make output steadier for extraction and classification, or more varied for brainstorming.
 
-**Top-p** (nucleus sampling) keeps only the smallest set of most probable tokens
-whose probabilities add up to `top_p` or higher, and samples from that set. A
-value of 1.0 keeps everything. Lower values cut off the unlikely tail.
+## How it works
 
-Practical notes:
+- **Greedy decoding** always takes the most likely token. It is simple, but on long outputs it tends to start repeating itself.
+- **Sampling** picks a token at random, in proportion to its probability. Output becomes more varied, and also less repeatable.
+- **Temperature** reshapes the distribution before sampling. Lower values sharpen it, so likely tokens dominate; higher values flatten it, so unlikely tokens get more chances. As temperature approaches 0, sampling behaves like greedy decoding. Google's docs say a temperature of 0 is *mostly* deterministic but small variation can remain.
+- **Top-p** (also called nucleus sampling) cuts the candidate list: keep the smallest set of most-likely tokens whose probabilities add up past p, drop the rest, and sample from what remains. The set size adapts: few tokens when the model is confident, many when it is not.
 
-- Defaults vary by library and provider; check the docs of the one you use.
-- Tune one setting at a time so you can see its effect.
+```text
+Paris 0.60 | Lyon 0.25 | Nice 0.10 | Zebra 0.05     (illustrative)
+top-p = 0.8  ->  0.60 + 0.25 = 0.85 >= 0.8
+candidates   ->  Paris, Lyon   (Nice and Zebra can no longer be picked)
+```
+
+Many APIs also offer **top-k**, which keeps a fixed number of tokens instead of a probability mass. Lower temperatures suit less open-ended tasks; higher ones suit creative work.
+
+## A common mistake
+
+Expecting these settings to behave the same everywhere. Parameter names, ranges and defaults differ across providers, and some newer models do not let you set them: Google's docs state that for some newer Gemini models, custom temperature, top-p and top-k values are ignored. Read your model's documentation before tuning. Also remember that sampling settings only change *how* a token is picked. They cannot add knowledge the model lacks, so a low temperature will not stop a confidently wrong answer.

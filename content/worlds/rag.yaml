@@ -1,7 +1,7 @@
 id: rag
 title: "RAG"
 order: 3
-status: locked
+status: live
 concept_names:
   - "Data Collection and Ingestion"
   - "Document Parsing"
@@ -14,9 +14,9 @@ concept_names:
   - "BM25 Keyword Search"
   - "Hybrid Search"
   - "Reranking"
-  - "RAG vs Fine-tuning"
-  - "Cost Optimization"
-  - "Hallucinations"
+  - "Agentic RAG"
+  - "Citations"
+  - "Recall@k"
   - "HNSW Indexes"
   - "Query Rewriting"
   - "HyDE"
@@ -24,4 +24,25 @@ concept_names:
   - "Parent-Child Chunking"
   - "GraphRAG"
   - "MRR and nDCG"
-concepts: []
+concepts:
+  - data-collection-and-ingestion
+  - document-parsing
+  - chunking-strategies
+  - embeddings
+  - cosine-similarity
+  - vector-databases
+  - pgvector
+  - metadata-filtering
+  - bm25-keyword-search
+  - hybrid-search
+  - reranking
+  - agentic-rag
+  - citations
+  - recall-at-k
+  - hnsw-indexes
+  - query-rewriting
+  - hyde
+  - contextual-retrieval
+  - parent-child-chunking
+  - graphrag
+  - mrr-and-ndcg

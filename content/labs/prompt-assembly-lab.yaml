@@ -1,0 +1,50 @@
+id: prompt-assembly-lab
+title: "Prompt assembly for caching"
+concept_id: cache-friendly-prompt-order
+intro_md: |
+  Assemble a request so a provider's prompt cache can reuse as much of it as possible.
+  Caches match an identical **prefix**, so the stable parts go first and the changing parts go last.
+  Outputs shown after each answer are **scripted, illustrative examples**, not produced by a real model or a real API.
+steps:
+  - id: order-the-request
+    prompt: "Put the parts of the request in a cache-friendly order."
+    question:
+      id: q-lab-prompt-assembly-1
+      type: ordering
+      prompt: "Order these parts from first in the request (most stable) to last (most variable)."
+      items:
+        - "Fixed system instructions"
+        - "A policy document shared by every user"
+        - "The conversation so far"
+        - "The new question plus today's timestamp"
+    mock_output: |
+      > request layout (illustrative):
+      >   [1] system instructions      <- same on every request
+      >   [2] shared policy document   <- same on every request
+      >   [3] conversation so far      <- grows at the end only
+      >   [4] question + timestamp     <- different every time
+      > shared prefix across requests = parts 1-3
+  - id: what-breaks-the-cache
+    prompt: "Complete the sentence about what happens when the first line changes."
+    question:
+      id: q-lab-prompt-assembly-2
+      type: fill_blank
+      prompt: "If a timestamp sits at the very top of the prompt, every request starts differently, so no ___ is shared and the cache cannot be reused."
+      accepted: [prefix, prompt prefix, common prefix]
+    mock_output: |
+      > request A starts: "Time 14:03. You are a support assistant..."
+      > request B starts: "Time 14:04. You are a support assistant..."
+      > shared prefix: none after the first differing token -> cache miss (illustrative)
+  - id: grow-the-conversation
+    prompt: "Complete the rule for multi-turn conversations."
+    question:
+      id: q-lab-prompt-assembly-3
+      type: fill_blank
+      prompt: "To keep earlier turns reusable as the chat grows, ___ new messages to the end instead of rewriting old ones."
+      accepted: [append, add, appending, adding]
+    mock_output: |
+      > turn 2 request = turn 1 request + new messages at the end
+      > earlier part unchanged -> eligible for a cache hit
+      > (check the cached-token count in the response usage data; values here are illustrative)
+real_mode:
+  prompt_template: "I am building an LLM request with these parts: tool definitions, a long fixed system prompt, a policy document shared by all users, the chat history so far, and the user's new question with the current date and time. Propose the order of these parts to maximise prompt-cache reuse, say where a cache breakpoint would go if the provider lets me mark one, and name two edits that would invalidate the cached prefix."

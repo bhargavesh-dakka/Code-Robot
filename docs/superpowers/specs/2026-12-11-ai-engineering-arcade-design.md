@@ -100,7 +100,8 @@ Public audience beginners→professionals; lessons + quizzes + guided mini-labs;
 
 ## My calls (please check)
 
-- First worlds to fully author: LLMs and RAG.
+- First worlds to fully author: LLMs and RAG. **Done (2026-12-25):** 47 lessons (about 28,600 words), 3 quiz questions per concept (some 4), 4 labs. Each lesson was written from fetched primary sources, then independently fact-checked by a second pass that re-fetched the sources and fixed 20 over-claims or answer-key issues. A human subject-matter review is still recommended before launch.
+- Source-PDF correction (2026-12-25): the world manifests had three names rotated between worlds by a two-column extraction error. Per the PDF's numbered lists, Hallucinations belongs to LLMs; Agentic RAG, Citations and Recall@k belong to RAG; RAG vs Fine-tuning, Cost Optimization and CDNs belong to AI System Design. Fixed, and pinned by `backend/tests/test_real_content.py`.
 - Placement quiz and prerequisite ordering are my addition. The placement quiz **reuses existing quiz questions** and covers only shipped worlds.
 - I author the prerequisite graph for the shipped worlds. The other 7 worlds appear as **locked stubs** showing world name and concept names copied from the PDF into `content/` (the PDF itself is not read at runtime). This replaces any earlier wording implying ordering was left to the builder.
 - Labs: **2 per shipped world**, three exercise types (arrange code blocks, fill blanks, order pipeline steps), one reusable lab schema. Drag-and-drop must have a keyboard-accessible alternative.

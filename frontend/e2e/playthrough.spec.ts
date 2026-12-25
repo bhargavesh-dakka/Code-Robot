@@ -16,11 +16,11 @@ test("play-through: title, skip placement, map, tokenization by keyboard, persis
   await expect(page).toHaveURL(/\/placement$/);
   await page.getByRole("link", { name: /skip placement/i }).click();
 
-  // World map: 9 worlds, 8 locked.
+  // World map: 9 worlds, 7 locked, LLMs and RAG live.
   await expect(page).toHaveURL(/\/worlds$/);
   await expect(page.locator('[data-testid^="world-"]')).toHaveCount(9);
-  await expect(page.locator('[data-status="locked"]')).toHaveCount(8);
-  await expect(page.locator('[data-status="live"]')).toHaveCount(1);
+  await expect(page.locator('[data-status="locked"]')).toHaveCount(7);
+  await expect(page.locator('[data-status="live"]')).toHaveCount(2);
   await expect(page.getByTestId("hud-xp-value")).toBeVisible();
   const startXp = await hudNumber(page, "xp");
   expect(await hudHearts(page)).toBe(5);
@@ -37,7 +37,7 @@ test("play-through: title, skip placement, map, tokenization by keyboard, persis
   await page.keyboard.press("Enter");
   await expect(page.getByRole("radiogroup")).toBeVisible();
 
-  // Q1 (multiple choice): answer wrong first (option 1, "unknown token") -> lose a heart.
+  // Q1 (multiple choice): answer wrong first (option 1, "unknown marker") -> lose a heart.
   await page.keyboard.press("Tab");
   await expect(page.getByRole("radio").first()).toBeFocused();
   await page.keyboard.press("Space");
@@ -48,11 +48,12 @@ test("play-through: title, skip placement, map, tokenization by keyboard, persis
   await expect.poll(() => hudHearts(page)).toBe(4);
   expect(await hudNumber(page, "xp")).toBe(startXp);
 
-  // Retry with the arrow keys: option 2, "split into smaller known pieces".
+  // Retry with the arrow keys: option 3, "breaks it into smaller pieces that are in its vocabulary".
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("radio").first()).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("radio", { name: /split it into smaller known pieces/i })).toBeChecked();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("radio", { name: /breaks it into smaller pieces/i })).toBeChecked();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("feedback")).toContainText(/correct/i);
@@ -64,14 +65,30 @@ test("play-through: title, skip placement, map, tokenization by keyboard, persis
   await page.keyboard.press("Enter");
 
   // Q2 (fill in the blank).
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(/question 2 of 2/i);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/question 2 of 3/i);
   await page.keyboard.press("Tab");
-  const blank = page.getByLabel(/units called/i);
+  const blank = page.getByLabel(/integer/i);
   await expect(blank).toBeFocused();
-  await page.keyboard.type("  Tokens ");
+  await page.keyboard.type("  IDs ");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("feedback")).toContainText(/correct/i);
   await expect.poll(() => hudNumber(page, "xp")).toBeGreaterThan(midXp);
+  const xpAfterQ2 = await hudNumber(page, "xp");
+  await expect(page.getByRole("button", { name: "Next question" })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  // Q3 (multiple choice): option 2 via the arrow keys.
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/question 3 of 3/i);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("radio").first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("radio", { name: /different tokenizers can split the same text/i }),
+  ).toBeChecked();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("feedback")).toContainText(/correct/i);
+  await expect.poll(() => hudNumber(page, "xp")).toBeGreaterThan(xpAfterQ2);
   await expect(page.getByRole("button", { name: "Finish level" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: /level complete/i })).toBeVisible();

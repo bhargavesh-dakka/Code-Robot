@@ -78,6 +78,14 @@ describe("SafeMarkdown", () => {
     expect(container.querySelector("strong")).toHaveTextContent("bold");
   });
 
+  it("renders GFM tables as real tables, with raw HTML still disabled", () => {
+    const source = "| Term | idf |\n|---|---|\n| rare | 4.56 |\n\n<b>raw</b>";
+    const { container } = render(<SafeMarkdown source={source} />);
+    expect(container.querySelector("table")).not.toBeNull();
+    expect(container.querySelectorAll("td")).toHaveLength(2);
+    expect(container.querySelector("b")).toBeNull();
+  });
+
   it("drops javascript: link targets", () => {
     const { container } = render(<SafeMarkdown source="[click](javascript:alert(1))" />);
     const href = container.querySelector("a")?.getAttribute("href") ?? "";

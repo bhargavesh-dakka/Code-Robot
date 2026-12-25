@@ -1,0 +1,50 @@
+id: chunking-pipeline-lab
+title: "Chunking pipeline"
+concept_id: chunking-strategies
+intro_md: |
+  Walk a few documents through an ingestion pipeline, from raw files to stored vectors.
+  Everything shown here is a **scripted, illustrative example**: no real parser, embedding model or database is running, and the numbers are made up to show the idea.
+steps:
+  - id: order-the-ingestion-pipeline
+    prompt: "Put the ingestion pipeline in the right order."
+    question:
+      id: q-lab-chunking-pipeline-1
+      type: ordering
+      prompt: "Arrange the steps from raw files to searchable vectors."
+      items:
+        - "Collect the raw files"
+        - "Parse them into clean text"
+        - "Split the text into chunks"
+        - "Embed each chunk"
+        - "Store vectors, text and metadata in the index"
+    mock_output: |
+      > collect : handbook.pdf, faq.md                      (illustrative)
+      > parse   : 2 documents -> clean text
+      > chunk   : 2 documents -> 14 chunks                  (illustrative count)
+      > embed   : 14 chunks -> 14 vectors
+      > store   : 14 records written to the index
+  - id: compute-the-overlap
+    prompt: "Work out where the second chunk starts."
+    question:
+      id: q-lab-chunking-pipeline-2
+      type: fill_blank
+      prompt: "An idealised splitter uses chunk size 200 and overlap 40 (both in characters). Chunk 1 covers characters 0-199. Chunk 2 starts at character ___."
+      accepted: ["160"]
+    mock_output: |
+      > chunk 1 : characters   0-199
+      > chunk 2 : characters 160-359    (40 characters repeated from chunk 1)
+      > idealised: real splitters prefer paragraph and sentence boundaries, so sizes vary
+  - id: store-the-chunk-text
+    prompt: "Decide what to store next to each vector."
+    question:
+      id: q-lab-chunking-pipeline-3
+      type: fill_blank
+      prompt: "A vector cannot be read by the model or the user. Besides the vector, source and position, each stored record needs the original chunk ___."
+      accepted: [text, "chunk text", content]
+    mock_output: |
+      > record (illustrative):
+      >   id       : c-0007
+      >   vector   : [0.12, -0.03, 0.48, ...]
+      >   text     : "Employees accrue leave monthly..."
+      >   source   : handbook.pdf
+      >   position : 7

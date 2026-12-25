@@ -1,0 +1,48 @@
+id: tokenizer-pipeline-lab
+title: "Tokenizer pipeline"
+concept_id: tokenization
+intro_md: |
+  Follow a sentence through the tokenizer: from raw text to integer IDs the model can read, and back again.
+  Every output below is a **scripted, illustrative example**. Nothing here is produced by a real model or a real tokenizer, and the IDs and splits are made up.
+steps:
+  - id: order-the-pipeline
+    prompt: "Put the text-to-model-and-back pipeline in order."
+    question:
+      id: q-lab-tokenizer-pipeline-1
+      type: ordering
+      prompt: "Arrange the steps from raw text to readable output."
+      items:
+        - "Raw text arrives"
+        - "The tokenizer splits the text into tokens"
+        - "Each token is looked up in the vocabulary and becomes an integer ID"
+        - "The model reads the IDs and predicts the next token ID"
+        - "Decoding turns token IDs back into text"
+    mock_output: |
+      > text:    "Let's do tokenization!"
+      > tokens:  ["Let", "'s", " do", " token", "ization", "!"]
+      > ids:     [1234, 56, 78, 9012, 3456, 7]
+      > (illustrative values only; a real tokenizer will differ)
+  - id: merge-the-frequent-pair
+    prompt: "Complete the rule that byte pair encoding (BPE) uses to build its vocabulary."
+    question:
+      id: q-lab-tokenizer-pipeline-2
+      type: fill_blank
+      prompt: "BPE starts from single characters and repeatedly merges the most ___ pair of neighbouring tokens into a new token."
+      accepted: [frequent, common, frequently occurring, frequently, commonly occurring]
+    mock_output: |
+      > training words: hug x10, pug x5, pun x12, bun x4, hugs x5
+      > merge 1: "u" + "g"  -> "ug"   (the pair that occurs most often)
+      > merge 2: "u" + "n"  -> "un"
+      > vocabulary now includes: b g h n p s u ug un
+      > (toy example, illustrative only)
+  - id: count-with-the-right-tokenizer
+    prompt: "Finish the rule of thumb for counting tokens."
+    question:
+      id: q-lab-tokenizer-pipeline-3
+      type: fill_blank
+      prompt: "To get a trustworthy token count, use the ___ that belongs to the model you plan to call."
+      accepted: [tokenizer, tokenizers, "token counter", "tokenizer and vocabulary"]
+    mock_output: |
+      > same sentence, tokenizer A: 6 tokens
+      > same sentence, tokenizer B: 8 tokens
+      > (illustrative numbers: different tokenizers can disagree on the count)

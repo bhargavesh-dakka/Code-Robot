@@ -16,7 +16,7 @@ concept_names:
   - "Cache-friendly Prompt Order"
   - "Token Pricing"
   - "Token Estimation"
-  - "CDNs"
+  - "Hallucinations"
   - "Grounding with IDs"
   - "Model Selection"
   - "KV Cache"
@@ -31,5 +31,28 @@ concept_names:
   - "Distillation"
 concepts:
   - tokenization
+  - transformer-architecture
+  - self-attention
   - context-windows
   - temperature-and-top-p
+  - prompt-engineering
+  - system-prompts
+  - few-shot-prompting
+  - structured-outputs
+  - prompt-caching
+  - cache-friendly-prompt-order
+  - token-pricing
+  - token-estimation
+  - hallucinations
+  - grounding-with-ids
+  - model-selection
+  - kv-cache
+  - chain-of-thought
+  - reasoning-models
+  - multimodal-inputs
+  - open-vs-closed-models
+  - free-llm-apis
+  - fine-tuning-with-lora
+  - qlora
+  - quantization
+  - distillation

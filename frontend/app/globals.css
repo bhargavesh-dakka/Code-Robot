@@ -185,6 +185,24 @@ a.btn-secondary:hover {
   padding: 0;
 }
 
+.prose-arcade table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.prose-arcade th,
+.prose-arcade td {
+  border: 1px solid var(--arcade-neon-dim);
+  padding: 0.4rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose-arcade th {
+  color: var(--arcade-neon);
+}
+
 .field {
   background: #000000;
   color: var(--arcade-text);

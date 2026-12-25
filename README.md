@@ -7,7 +7,7 @@ A retro "Arcade CRT" game that teaches AI engineering: world map → lesson + qu
 - **Content:** Markdown/YAML files in `content/` (no code changes to add a concept)
 - **Design / plan:** `docs/superpowers/`
 
-Status: the engine is complete and ships a **sample** LLMs world (3 concepts + 1 lab) and 9 world manifests (244 concepts from the source PDF; 8 worlds locked). Fully authored LLMs and RAG worlds, real-mode labs and hosting are follow-on work (see `docs/real-mode-providers.md`).
+Status: the engine is complete and the **LLMs (26 concepts) and RAG (21 concepts) worlds are fully authored**, with 2 labs each; the other 7 worlds are locked stubs listing their concept names (244 concepts in total, from the source PDF). Content is authored and fact-checked against primary sources (each lesson carries `sources` and `last_verified`), but a subject-matter human review is still recommended before a public launch. Real-mode labs and hosting: see `docs/real-mode-providers.md`. Authoring rules: `docs/content-authoring-guide.md`; curriculum and prerequisite graph: `docs/content-curriculum-llms-rag.md`.
 
 ## Run locally (Windows PowerShell)
 

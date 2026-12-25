@@ -1,0 +1,51 @@
+id: hybrid-retrieval-lab
+title: "Hybrid retrieval"
+concept_id: hybrid-search
+intro_md: |
+  Follow one question through a query-time pipeline that combines keyword and vector search.
+  Everything shown here is a **scripted, illustrative example**: no real search engine, embedding model or reranker is running, and the chunk names and scores are made up.
+steps:
+  - id: order-the-query-pipeline
+    prompt: "Put the query-time pipeline in the right order."
+    question:
+      id: q-lab-hybrid-retrieval-1
+      type: ordering
+      prompt: "Arrange the steps from the user's question to the final prompt."
+      items:
+        - "Run keyword (BM25) and vector retrieval on the question"
+        - "Fuse the two ranked lists into one"
+        - "Rerank the fused candidates"
+        - "Build the prompt from the top chunks"
+    mock_output: |
+      > question   : "What does error E-4012 mean?"
+      > keyword    : [C7, C2, C9]            (illustrative)
+      > vector     : [C2, C4, C7]            (illustrative)
+      > fused      : [C2, C7, C4, C9]
+      > reranked   : [C7, C2, C4]
+      > prompt     : question + C7 + C2 + C4
+  - id: fuse-by-rank
+    prompt: "Complete the idea behind reciprocal rank fusion."
+    question:
+      id: q-lab-hybrid-retrieval-2
+      type: fill_blank
+      prompt: "Reciprocal rank fusion ignores raw scores and uses only each result's ___ (its position) in each list."
+      accepted: [rank, ranks, position, ranking]
+    mock_output: |
+      > BM25 scores and cosine similarities are on different scales,
+      > so RRF looks only at positions:
+      >   keyword list : C7 = rank 1, C2 = rank 2, C9 = rank 3
+      >   vector list  : C2 = rank 1, C4 = rank 2, C7 = rank 3
+  - id: compute-an-rrf-term
+    prompt: "Compute one RRF term."
+    question:
+      id: q-lab-hybrid-retrieval-3
+      type: fill_blank
+      prompt: "With k = 60, a chunk ranked 1st in a list adds 1 / (k + rank) = 1 / ___ to its score."
+      accepted: ["61"]
+    mock_output: |
+      > RRF with k = 60                         (60 is the Elasticsearch default)
+      >   C2 : 1/62 + 1/61 = 0.0161 + 0.0164 = 0.0325
+      >   C7 : 1/61 + 1/63 = 0.0164 + 0.0159 = 0.0323
+      >   C4 : 1/62        = 0.0161
+      >   C9 : 1/63        = 0.0159
+      > fused order: C2, C7, C4, C9             (illustrative)
