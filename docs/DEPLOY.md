@@ -23,8 +23,7 @@ Fine for a demo or a small public launch; the first visitor after idle waits abo
 1. **Put the repo on GitHub** (Render deploys from Git). From the repo root:
    `git remote add origin https://github.com/<you>/<repo>.git` then `git push -u origin feat/arcade-engine`
    (a private repo works; merge to `main` first if you prefer deploying `main`).
-2. **Create the database:** sign up at neon.com, create a project, copy the **connection string**
-   (`postgresql://user:password@host/dbname?sslmode=require`). Treat it as a secret.
+2. **Database (Neon):** the Neon project `cold-bird-22908306` (org `org-shiny-breeze-24844175`, region `aws-ap-southeast-1`, Postgres 18) is already linked: `neon init` wrote its connection strings to the git-ignored `.env.local` (`DATABASE_URL` pooled, `DATABASE_URL_UNPOOLED` direct). For Render, copy the **pooled** string from the Neon console (project > Connect) into the `ARCADE_DATABASE_URL` env var. Treat it as a secret; never commit or paste it in chat.
 3. **Create the service:** in the Render dashboard choose *New > Blueprint*, select the repo. It reads `render.yaml`
    (free Docker web service, health check `/api/health`). When prompted for `ARCADE_DATABASE_URL`, paste the Neon
    connection string. Do not commit it anywhere.
@@ -47,9 +46,18 @@ need a redeploy. Run `python -m app.cli validate` (from `backend\`) before pushi
 
 ## What has and has not been verified
 
-Verified in this repository: Postgres URL handling, the Alembic migration renders valid Postgres DDL
-(`tests/test_postgres_support.py`), the blueprint and Dockerfile stay consistent (`tests/test_deploy_files.py`).
-**Not verified:** a Docker image build, a run against a live Postgres, and an actual deployment, because the Docker
-daemon was not available and deployment needs your Render/Neon/GitHub accounts. To exercise Postgres locally, set
-`ARCADE_TEST_POSTGRES_URL` to a throwaway database and run `pytest tests/test_postgres_support.py`.
+Verified: Postgres URL handling and the Alembic DDL (`tests/test_postgres_support.py`); the blueprint and Dockerfile stay
+consistent (`tests/test_deploy_files.py`); and on 2026-12-26 the app's real code (migrations, run twice, then answers, XP,
+hearts, streaks, badges, completions and placement) was exercised against the live Neon project on Postgres 18, inside a
+temporary schema that was dropped afterwards.
+**Not verified:** a Docker image build and an actual Render deployment (no Docker daemon here; deployment needs your
+Render account). To repeat the Postgres check locally, set `ARCADE_TEST_POSTGRES_URL` to a *throwaway* database and run
+`pytest tests/test_postgres_support.py` (that test drops the `public` schema, so never point it at real data).
+
 If the container exceeds 512 MB on Render, the logs will show it being killed: the fallback is a paid Render plan.
+
+### Troubleshooting: connection "closed unexpectedly" / timeouts
+
+Some networks (seen on a locked-down dev machine) drop the standard Postgres SSL handshake while allowing TLS itself.
+Adding `&sslnegotiation=direct` to the connection string fixes it there. Render's network does not need it. Also drop
+`channel_binding=require` from the string if a client library does not support it.
