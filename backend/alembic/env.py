@@ -15,6 +15,20 @@ def _run(connection) -> None:
         context.run_migrations()
 
 
+def run_migrations_offline() -> None:
+    from app.config import Settings
+    from app.db.session import normalize_database_url
+
+    context.configure(
+        url=normalize_database_url(Settings().database_url),
+        target_metadata=target_metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
 def run_migrations_online() -> None:
     connection = context.config.attributes.get("connection")
     if connection is not None:
@@ -30,4 +44,7 @@ def run_migrations_online() -> None:
         conn.commit()
 
 
-run_migrations_online()
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    run_migrations_online()

@@ -58,6 +58,6 @@ npm run test:e2e           # Playwright play-through + axe accessibility scans
 - Players are anonymous: an httpOnly `player_id` cookie; progress is keyed by it. Tampered cookies just create a new player.
 - Lesson Markdown is rendered with raw HTML disabled.
 
-## Deploy
+## Deploy (free: Render + Neon)
 
-A `Dockerfile` runs both services in one container (API on loopback, Next.js public on `$PORT`, SQLite on a `/data` volume). **No host has been chosen or deployed**: pick one with persistent disk (see the hosting proposal in the project notes) and approve before deploying. The image build has not been exercised in this environment.
+`Dockerfile` + `render.yaml` run both services in one free Render web service, with progress stored in a free Neon Postgres (Render's free disk is ephemeral). Setup steps, free-tier limits and what has not yet been verified are in [docs/DEPLOY.md](docs/DEPLOY.md). `ARCADE_DATABASE_URL` accepts SQLite (local default) or a `postgresql://` URL. **Nothing is deployed yet**: it needs your GitHub, Render and Neon accounts.

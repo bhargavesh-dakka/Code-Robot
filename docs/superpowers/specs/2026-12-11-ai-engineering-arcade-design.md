@@ -114,6 +114,7 @@ Public audience beginners→professionals; lessons + quizzes + guided mini-labs;
   - Recorded deviation (2026-12-25): frontend uses TypeScript 6.0.3 instead of 7.0.2 because `eslint-config-next` 16.5.3 requires TypeScript `<6.1`; Next.js 16.5.3 (latest patch) instead of 16.5.1; TanStack Query not used (plain fetch); fonts via `@fontsource` (Press Start 2P headings, Atkinson Hyperlegible body) so builds work offline.
 - Game balance defaults (builder's call, tunable in `backend/app/game/rules.py`): 5 hearts, +1 heart per 30 minutes, 10 XP first try / 5 XP retry, 100 XP per level, boss = up to 10 questions, pass at 80%, 50 XP once per world badge. Labs cost no hearts and give no XP; placement completes concepts without XP.
 - Real mode ships for **Groq (free tier)** and **OpenAI** only; see `docs/real-mode-providers.md` for the CORS evidence and what remains unverified without a key.
+- Hosting (user approved "free", 2026-12-26): Render free Docker web service + Neon free Postgres. Fly.io was recommended earlier but needs a card; Render's free disk is ephemeral and its free Postgres expires after 30 days, hence the external Neon database. The spec's "switch to Postgres if the host lacks a persistent disk" clause applies. See `docs/DEPLOY.md`.
 - Folder layout and the specific supporting libraries above.
 
 ## Left to the builder

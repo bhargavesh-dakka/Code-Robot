@@ -1,0 +1,14 @@
+# Render Blueprint: one free Docker web service (Next.js public, FastAPI on loopback).
+# Progress lives in an external free Postgres (Neon): Render's free filesystem is ephemeral.
+# See docs/DEPLOY.md.
+services:
+  - type: web
+    runtime: docker
+    name: ai-engineering-arcade
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: ARCADE_DATABASE_URL
+        sync: false # paste the Neon connection string in the Render dashboard
+      - key: ARCADE_COOKIE_SECURE
+        value: "true"
