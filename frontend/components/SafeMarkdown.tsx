@@ -13,6 +13,12 @@ export function SafeMarkdown({ source }: { source: string }) {
       <Markdown
         remarkPlugins={[remarkGfm]}
         components={{
+          // Wide code blocks scroll horizontally, so keyboard users must be able to focus them.
+          pre: ({ children }) => (
+            <pre tabIndex={0} role="region" aria-label="Code example">
+              {children}
+            </pre>
+          ),
           a: ({ href, children }) => (
             <a href={href} target="_blank" rel="noopener noreferrer">
               {children}

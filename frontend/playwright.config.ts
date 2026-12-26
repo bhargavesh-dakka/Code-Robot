@@ -35,8 +35,8 @@ for (const file of fs.readdirSync(tmpDir)) {
 }
 const databaseUrl = `sqlite:///${path.join(tmpDir, `arcade-${runId}.db`).replaceAll("\\", "/")}`;
 
-const FRONTEND_PORT = 3100;
-const BACKEND_PORT = 8000;
+const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT ?? 3100);
+const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT ?? 8000);
 
 export default defineConfig({
   testDir: "./e2e",

@@ -17,7 +17,7 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-python -m uvicorn app.main:create_app --factory --port 8000
+python -m uvicorn app.main:create_app --factory --reload --port 8000   # note: --factory, and app.main:create_app (not app:main)
 
 # Frontend (second terminal)
 cd frontend

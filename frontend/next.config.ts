@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -9,6 +10,8 @@ const nextConfig: NextConfig = {
       : {}),
   },
   turbopack: {
+    // Pin the workspace root so a stray lockfile higher up the tree cannot be picked instead.
+    root: path.resolve(__dirname),
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

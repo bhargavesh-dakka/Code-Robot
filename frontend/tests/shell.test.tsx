@@ -86,6 +86,13 @@ describe("SafeMarkdown", () => {
     expect(container.querySelector("b")).toBeNull();
   });
 
+  it("makes code blocks keyboard-focusable so scrolling them is possible", () => {
+    const { container } = render(<SafeMarkdown source={"```\nvery long line\n```"} />);
+    const pre = container.querySelector("pre");
+    expect(pre).toHaveAttribute("tabindex", "0");
+    expect(pre).toHaveAttribute("aria-label", "Code example");
+  });
+
   it("drops javascript: link targets", () => {
     const { container } = render(<SafeMarkdown source="[click](javascript:alert(1))" />);
     const href = container.querySelector("a")?.getAttribute("href") ?? "";
