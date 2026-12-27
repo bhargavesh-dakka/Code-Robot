@@ -2,6 +2,8 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Dev only: allow opening the dev server via 127.0.0.1 as well as localhost.
+  allowedDevOrigins: ["127.0.0.1"],
   experimental: {
     // Opt-in (ARCADE_WORKER_THREADS=1): run Tailwind's loader in worker threads instead of
     // child processes that talk over loopback TCP, for sandboxes that block local connections.

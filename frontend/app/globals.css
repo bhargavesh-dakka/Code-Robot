@@ -255,6 +255,54 @@ a.btn-secondary:hover {
   animation: blink 1.2s infinite steps(1, end);
 }
 
+/* Game navigation: arcade "tab" buttons; the current screen is lit up. */
+.game-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+a.nav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 1rem;
+  background: var(--arcade-panel);
+  border: 2px solid var(--arcade-neon-dim);
+  color: var(--arcade-neon);
+  font-family: var(--font-pixel);
+  font-size: 0.7rem;
+  line-height: 1.4;
+  text-decoration: none;
+  /* Chunky pixel-style drop shadow instead of a soft blur. */
+  box-shadow: 4px 4px 0 rgba(31, 157, 58, 0.55);
+  transition: transform 80ms steps(2, end), box-shadow 80ms steps(2, end), border-color 80ms, color 80ms;
+}
+
+a.nav-tab:hover {
+  color: var(--arcade-magenta);
+  border-color: var(--arcade-magenta);
+  box-shadow: 4px 4px 0 rgba(255, 92, 240, 0.5), 0 0 14px rgba(255, 92, 240, 0.35);
+  transform: translate(-1px, -1px);
+}
+
+a.nav-tab:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 rgba(31, 157, 58, 0.55);
+}
+
+a.nav-tab[data-active="true"] {
+  background: var(--arcade-neon);
+  border-color: var(--arcade-neon);
+  color: #000000;
+  box-shadow: 4px 4px 0 rgba(31, 157, 58, 0.9), 0 0 16px rgba(57, 255, 20, 0.55);
+}
+
+.nav-tab-marker {
+  font-size: 0.6rem;
+  animation: blink 1.2s infinite steps(1, end);
+}
+
 @keyframes blink {
   50% {
     opacity: 0.2;
@@ -263,7 +311,17 @@ a.btn-secondary:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .crt-overlay,
-  .blink {
+  .blink,
+  .nav-tab-marker {
     animation: none;
+  }
+
+  a.nav-tab {
+    transition: none;
+  }
+
+  a.nav-tab:hover,
+  a.nav-tab:active {
+    transform: none;
   }
 }
