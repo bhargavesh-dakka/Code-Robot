@@ -303,6 +303,373 @@ a.nav-tab[data-active="true"] {
   animation: blink 1.2s infinite steps(1, end);
 }
 
+/* ---- Level map: a winding path of round "level" nodes, per world ---- */
+.world-section {
+  position: relative;
+}
+
+.world-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: var(--arcade-panel);
+  border: 2px solid var(--arcade-neon-dim);
+  box-shadow: 4px 4px 0 rgba(31, 157, 58, 0.55);
+  padding: 0.5rem 1rem;
+}
+
+.world-bar h2 {
+  font-size: 0.95rem;
+}
+
+.world-info {
+  background: var(--arcade-panel);
+  border: 2px solid var(--arcade-neon-dim);
+  border-top: 0;
+  padding: 0.75rem 1rem;
+}
+
+.world-toggle {
+  flex: none;
+  cursor: pointer;
+  padding: 0.4rem 0.7rem;
+  background: #000000;
+  color: var(--arcade-neon);
+  border: 2px solid var(--arcade-neon-dim);
+  font-family: var(--font-pixel);
+  font-size: 0.6rem;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.world-toggle:hover {
+  color: var(--arcade-magenta);
+  border-color: var(--arcade-magenta);
+}
+
+.map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.map-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  font-family: var(--font-pixel);
+  font-size: 0.7rem;
+  color: var(--arcade-text);
+}
+
+.btn.btn-small {
+  padding: 0.45rem 0.8rem;
+  font-size: 0.65rem;
+}
+
+.btn-secondary {
+  border-color: var(--arcade-neon-dim);
+}
+
+.world-banner-kicker {
+  font-family: var(--font-pixel);
+  font-size: 0.6rem;
+  color: var(--arcade-muted);
+  letter-spacing: 0.08em;
+}
+
+.world-status {
+  font-weight: 700;
+  color: var(--arcade-muted);
+}
+
+.world-status-live {
+  color: var(--arcade-neon);
+}
+
+.world-progress {
+  height: 0.7rem;
+  margin: 0.4rem 0;
+  border: 2px solid var(--arcade-neon-dim);
+  background: #000000;
+}
+
+.world-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--arcade-neon);
+  box-shadow: 0 0 8px rgba(57, 255, 20, 0.6);
+}
+
+.world-section-locked .world-bar {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.world-section-locked .world-info {
+  border-style: dashed;
+  border-top: 0;
+}
+
+.world-preview {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 2px dashed var(--arcade-neon-dim);
+}
+
+.world-preview summary {
+  cursor: pointer;
+  color: var(--arcade-muted);
+  font-family: var(--font-pixel);
+  font-size: 0.7rem;
+}
+
+.level-path {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 1.5rem 0 0.5rem;
+}
+
+.level-row {
+  position: relative;
+  height: calc(124px * var(--s, 1));
+}
+
+.level-pos {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 0;
+  height: 0;
+}
+
+.level-link {
+  position: absolute;
+  left: 0;
+  top: -50%;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.level-link path {
+  fill: none;
+  stroke: var(--arcade-neon-dim);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 2 14;
+  opacity: 0.8;
+}
+
+.level-link[data-reached="true"] path {
+  stroke: var(--arcade-neon);
+  stroke-dasharray: none;
+  stroke-width: 5;
+  opacity: 1;
+  filter: drop-shadow(0 0 4px rgba(57, 255, 20, 0.7));
+}
+
+.level-node-wrap {
+  position: absolute;
+  left: calc(-34px * var(--s, 1));
+  top: calc(-34px * var(--s, 1));
+  display: block;
+  /* The link/button box is the node itself, so it has a real size for pointers and tests. */
+  width: calc(68px * var(--s, 1));
+  height: calc(68px * var(--s, 1));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}
+
+.level-node-wrap[data-state="boss"],
+.level-node-wrap[data-state="boss-locked"] {
+  left: calc(-42px * var(--s, 1));
+  top: calc(-42px * var(--s, 1));
+  width: calc(84px * var(--s, 1));
+  height: calc(84px * var(--s, 1));
+}
+
+.level-node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  border: 4px solid var(--arcade-neon);
+  background: var(--arcade-panel);
+  color: var(--arcade-neon);
+  font-family: var(--font-pixel);
+  font-size: calc(1.25rem * var(--s, 1));
+  /* A chunky "3D button" edge, like Duolingo/Candy Crush level buttons. */
+  box-shadow: 0 6px 0 rgba(31, 157, 58, 0.9), 0 0 16px rgba(57, 255, 20, 0.35);
+  transition: transform 90ms steps(2, end), box-shadow 90ms steps(2, end);
+}
+
+.level-node-wrap[data-state="completed"] .level-node {
+  background: var(--arcade-neon);
+  color: #000000;
+}
+
+.level-node-wrap[data-state="available"] .level-node {
+  background: var(--arcade-magenta);
+  border-color: var(--arcade-magenta);
+  color: #000000;
+  box-shadow: 0 6px 0 rgba(160, 40, 150, 0.95), 0 0 20px rgba(255, 92, 240, 0.55);
+}
+
+.level-node-wrap[data-state="locked"] .level-node,
+.level-node-wrap[data-state="boss-locked"] .level-node {
+  border-color: var(--arcade-neon-dim);
+  color: var(--arcade-muted);
+  background: #08150c;
+  box-shadow: 0 6px 0 rgba(20, 70, 30, 0.9);
+}
+
+.level-node svg {
+  width: calc(26px * var(--s, 1));
+  height: calc(26px * var(--s, 1));
+}
+
+.level-node-boss {
+  border-radius: 1.2rem;
+  border-color: #ffd23f;
+  color: #ffd23f;
+  box-shadow: 0 6px 0 rgba(150, 110, 10, 0.95), 0 0 18px rgba(255, 210, 63, 0.4);
+}
+
+.level-node-wrap[data-state="boss"] .level-node-boss {
+  background: #ffd23f;
+  color: #000000;
+}
+
+.level-node-wrap[data-state="boss-locked"] .level-node-boss {
+  border-color: var(--arcade-neon-dim);
+  color: var(--arcade-muted);
+  box-shadow: 0 6px 0 rgba(20, 70, 30, 0.9);
+}
+
+a.level-node-wrap:hover .level-node,
+button.level-node-wrap:hover:not(:disabled) .level-node {
+  transform: translateY(-3px);
+}
+
+a.level-node-wrap:active .level-node {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 rgba(31, 157, 58, 0.9);
+}
+
+.level-node-wrap:disabled {
+  cursor: not-allowed;
+}
+
+a.level-node-wrap:focus-visible {
+  outline: none;
+}
+
+a.level-node-wrap:focus-visible .level-node {
+  outline: 3px solid var(--arcade-focus);
+  outline-offset: 4px;
+}
+
+.level-label {
+  position: absolute;
+  top: calc(50% - 22px * var(--s, 1));
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  width: max-content;
+  max-width: min(calc(14rem * var(--s, 1)), 36vw);
+  line-height: 1.3;
+}
+
+.level-label[data-side="right"] {
+  left: calc(100% + 14px * var(--s, 1));
+}
+
+.level-label[data-side="left"] {
+  right: calc(100% + 14px * var(--s, 1));
+  text-align: right;
+  align-items: flex-end;
+}
+
+.level-title {
+  font-weight: 700;
+  font-size: calc(1rem * var(--s, 1));
+  color: var(--arcade-text);
+}
+
+.level-node-wrap[data-state="locked"] .level-title {
+  color: var(--arcade-muted);
+}
+
+a.level-node-wrap:hover .level-title {
+  color: var(--arcade-magenta);
+}
+
+.level-stars {
+  color: #ffd23f;
+  font-size: calc(0.8rem * var(--s, 1));
+  letter-spacing: 0.1em;
+}
+
+.level-stars-off {
+  color: #3d4a2f;
+}
+
+.level-hint {
+  color: var(--arcade-muted);
+  font-size: calc(0.8rem * var(--s, 1));
+}
+
+.level-start {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px * var(--s, 1));
+  margin-left: calc(-30px * var(--s, 1));
+  width: calc(60px * var(--s, 1));
+  padding: 0.2rem 0;
+  text-align: center;
+  background: #ffffff;
+  color: #000000;
+  font-family: var(--font-pixel);
+  font-size: calc(0.6rem * var(--s, 1));
+  border: 2px solid #000000;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+  animation: level-bounce 1s infinite steps(2, end);
+}
+
+.level-start::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 0;
+  height: 0;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: #ffffff;
+  border-bottom: 0;
+}
+
+@keyframes level-bounce {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
 @keyframes blink {
   50% {
     opacity: 0.2;
@@ -324,4 +691,65 @@ a.nav-tab[data-active="true"] {
   a.nav-tab:active {
     transform: none;
   }
+
+  .level-start {
+    animation: none;
+  }
+
+  .level-node {
+    transition: none;
+  }
+
+  a.level-node-wrap:hover .level-node,
+  a.level-node-wrap:active .level-node,
+  button.level-node-wrap:hover .level-node {
+    transform: none;
+  }
+}
+
+/* ---- Sandbox lab: guide on the left, code on the right ---- */
+.lab-wide {
+  /* Break out of the normal page column so both panes have room. */
+  position: relative;
+  left: 50%;
+  width: min(calc(100vw - 2rem), 88rem);
+  transform: translateX(-50%);
+}
+
+.lab-split {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 64rem) {
+  .lab-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: start;
+  }
+
+  .lab-right {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+.code-editor {
+  display: block;
+  width: 100%;
+  min-height: 12rem;
+  resize: vertical;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.terminal {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

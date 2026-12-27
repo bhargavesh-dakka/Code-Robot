@@ -1,7 +1,7 @@
 """Pydantic v2 models for authored content (worlds, concepts, questions)."""
 
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -113,18 +113,61 @@ class LabStep(_Strict):
     mock_output: str
 
 
+class GuideSection(_Strict):
+    """One block of the left-hand guide beside the sandbox."""
+
+    title: str
+    body_md: str
+
+
+class SandboxTest(_Strict):
+    name: str
+    expr: str  # JavaScript expression evaluated after the learner's code has run
+    expected: Any  # JSON value the expression must deep-equal
+
+    @model_validator(mode="after")
+    def _check(self) -> "SandboxTest":
+        if not self.name.strip() or not self.expr.strip():
+            raise ValueError("sandbox tests need a name and an expression")
+        return self
+
+
+class Sandbox(_Strict):
+    """A hands-on coding exercise that runs entirely in the learner's browser."""
+
+    language: Literal["javascript"] = "javascript"
+    task_md: str
+    starter_code: str
+    solution_code: str
+    tests: list[SandboxTest]
+    hints: list[str] = Field(default_factory=list)
+    guide: list[GuideSection] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check(self) -> "Sandbox":
+        if len(self.tests) < 2:
+            raise ValueError("a sandbox needs at least 2 tests")
+        names = [t.name for t in self.tests]
+        if len(set(names)) != len(names):
+            raise ValueError("sandbox test names must be unique")
+        if not self.starter_code.strip() or not self.solution_code.strip():
+            raise ValueError("a sandbox needs starter and solution code")
+        return self
+
+
 class Lab(_Strict):
     id: str
     title: str
     concept_id: str
     intro_md: str = ""
-    steps: list[LabStep]
+    steps: list[LabStep] = Field(default_factory=list)
+    sandbox: Sandbox | None = None
     real_mode: RealModeSpec | None = None
 
     @model_validator(mode="after")
     def _check(self) -> "Lab":
-        if not self.steps:
-            raise ValueError("a lab needs at least 1 step")
+        if not self.steps and self.sandbox is None:
+            raise ValueError("a lab needs at least 1 step or a sandbox")
         step_ids = [step.id for step in self.steps]
         if len(set(step_ids)) != len(step_ids):
             raise ValueError("lab step ids must be unique")

@@ -119,12 +119,28 @@ export interface RealModeSpec {
   prompt_template: string;
 }
 
+export interface GuideSection {
+  title: string;
+  body_md: string;
+}
+
+export interface Sandbox {
+  language: "javascript";
+  task_md: string;
+  starter_code: string;
+  tests: { name: string; expr: string; expected: unknown }[];
+  hints: string[];
+  guide: GuideSection[];
+}
+
 export interface Lab {
   id: string;
   title: string;
   concept_id: string;
   intro_md: string;
   steps: LabStep[];
+  sandbox: Sandbox | null;
+  sandbox_completed: boolean;
   real_mode: RealModeSpec | null;
   completed_step_ids: string[];
 }

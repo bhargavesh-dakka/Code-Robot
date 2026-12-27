@@ -2,8 +2,133 @@ id: tokenizer-pipeline-lab
 title: "Tokenizer pipeline"
 concept_id: tokenization
 intro_md: |
-  Follow a sentence through the tokenizer: from raw text to integer IDs the model can read, and back again.
-  Every output below is a **scripted, illustrative example**. Nothing here is produced by a real model or a real tokenizer, and the IDs and splits are made up.
+  You will build a tiny tokenizer yourself and see how text becomes the integer IDs a model reads.
+  First answer three quick warm-up questions on the left (their outputs are **scripted, illustrative examples**), then write real code in the sandbox on the right.
+  The sandbox runs your JavaScript for real, in your browser only.
+sandbox:
+  language: javascript
+  task_md: |
+    Build three small functions: **`tokenize`**, **`encode`** and **`subwordSplit`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // A tiny tokenizer, built in three steps.
+
+    // Step 1. Split text into tokens: words and punctuation marks, all lowercase.
+    // "Hello, world!" -> ["hello", ",", "world", "!"]
+    function tokenize(text) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. Replace each token with its integer ID from the vocabulary (a plain object).
+    // A token that is not in the vocabulary gets the ID of "<unk>".
+    function encode(tokens, vocab) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Split ONE word into pieces from the list `pieces`, left to right,
+    // always taking the longest piece that matches at the current position.
+    // If nothing matches, take a single character instead.
+    // subwordSplit("unhappiness", ["un", "happi", "ness"]) -> ["un", "happi", "ness"]
+    function subwordSplit(word, pieces) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    console.log(tokenize("Tokens are fun!"));
+  solution_code: |
+    function tokenize(text) {
+      return text.toLowerCase().match(/\w+|[^\w\s]/g) || [];
+    }
+
+    function encode(tokens, vocab) {
+      return tokens.map((token) =>
+        Object.prototype.hasOwnProperty.call(vocab, token) ? vocab[token] : vocab["<unk>"]
+      );
+    }
+
+    function subwordSplit(word, pieces) {
+      const result = [];
+      let start = 0;
+      while (start < word.length) {
+        let match = null;
+        for (let end = word.length; end > start; end--) {
+          const candidate = word.slice(start, end);
+          if (pieces.includes(candidate)) {
+            match = candidate;
+            break;
+          }
+        }
+        if (match === null) match = word[start];
+        result.push(match);
+        start += match.length;
+      }
+      return result;
+    }
+  tests:
+    - name: "tokenize splits words and punctuation, lowercased"
+      expr: 'tokenize("Hello, world!")'
+      expected: ["hello", ",", "world", "!"]
+    - name: "tokenize ignores extra spaces and newlines"
+      expr: 'tokenize("  Tokens  are\nfun ")'
+      expected: ["tokens", "are", "fun"]
+    - name: "tokenize returns an empty list for empty text"
+      expr: 'tokenize("")'
+      expected: []
+    - name: "encode maps known tokens to their IDs"
+      expr: 'encode(["the", "cat"], {"<unk>": 0, "the": 1, "cat": 2})'
+      expected: [1, 2]
+    - name: "encode uses the <unk> ID for unknown tokens"
+      expr: 'encode(["the", "dog", "sat"], {"<unk>": 0, "the": 1, "cat": 2})'
+      expected: [1, 0, 0]
+    - name: "encode treats a token like constructor as unknown"
+      expr: 'encode(["constructor"], {"<unk>": 0, "the": 1})'
+      expected: [0]
+    - name: "subwordSplit finds the longest pieces from the left"
+      expr: 'subwordSplit("tokenizer", ["to", "ken", "token", "izer"])'
+      expected: ["token", "izer"]
+    - name: "subwordSplit splits a rare word into known pieces"
+      expr: 'subwordSplit("unhappiness", ["un", "happi", "ness", "happy", "u", "n"])'
+      expected: ["un", "happi", "ness"]
+    - name: "subwordSplit falls back to single characters"
+      expr: 'subwordSplit("xyz", ["x", "y"])'
+      expected: ["x", "y", "z"]
+  hints:
+    - "For `tokenize`: lowercase the text first, then use a regular expression with `String.match`. The pattern `/\\w+|[^\\w\\s]/g` matches either a run of word characters or one punctuation mark."
+    - "`match` returns `null` when nothing matches, so use `|| []` to get an empty list for empty text."
+    - "For `encode`: use `tokens.map(...)`. Careful: `token in vocab` is also true for names such as `constructor`, which every object inherits. Use `Object.prototype.hasOwnProperty.call(vocab, token)` instead."
+    - "For `subwordSplit`: keep a `start` position. From it, try the longest candidate `word.slice(start, end)` first, shrinking `end` until a candidate is in `pieces`. If none matches, use one character, then move `start` forward by the length you took."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A model does not read text. It reads integers. Before any model sees your prompt, a **tokenizer** turns it into a list of token IDs.
+        In the sandbox you will build the three smallest parts of that idea:
+
+        1. **`tokenize`** cuts text into tokens.
+        2. **`encode`** turns tokens into IDs using a vocabulary.
+        3. **`subwordSplit`** shows how a *rare word* can still be represented from smaller known pieces.
+    - title: "How the pieces fit together"
+      body_md: |
+        ```text
+        "Tokens are fun!"
+          tokenize     ->  ["tokens", "are", "fun", "!"]
+          encode       ->  [17, 4, 52, 9]        (IDs come from the vocabulary)
+        ```
+
+        The vocabulary is just a lookup table from token to number. Whatever is **not** in the table becomes an `<unk>` ("unknown") token, and its meaning is lost. That is the main weakness of word-level tokenizing.
+    - title: "Step 1: cut the text"
+      body_md: |
+        Real tokenizers use learned rules. Yours uses a simple one: a token is either a **run of letters and digits** or a **single punctuation mark**. Whitespace only separates tokens and is dropped.
+
+        In JavaScript, `"a, b".match(/\w+|[^\w\s]/g)` returns `["a", ",", "b"]`. Lowercasing here keeps the toy vocabulary small. Many real tokenizers are case-sensitive.
+    - title: "Step 2 and 3: unknowns and subwords"
+      body_md: |
+        If every unseen word became `<unk>`, the model could never read new words. **Subword** tokenizers avoid that: frequent words stay whole, rare words are split into known pieces. For example, `"annoyingly"` could become `annoying` + `ly`.
+
+        Your `subwordSplit` uses a simple **longest match from the left**. This is the same idea WordPiece uses when it encodes a word, but it is a simplified teaching version, not a real tokenizer. Real tokenizers also handle details such as marking pieces that continue a word.
+  
 steps:
   - id: order-the-pipeline
     prompt: "Put the text-to-model-and-back pipeline in order."

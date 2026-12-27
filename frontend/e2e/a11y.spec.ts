@@ -70,7 +70,7 @@ test.describe("accessibility (axe, WCAG 2.1 A/AA)", () => {
 
     await page.goto(`/labs/${lab}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /step 1/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^step 1 of/i })).toBeVisible();
     await scan(page, "lab");
   });
 });

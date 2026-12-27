@@ -7,9 +7,11 @@ difficulty: beginner
 lab: tokenizer-pipeline-lab
 sources:
   - {title: "Hugging Face Transformers: Tokenization algorithms", url: "https://huggingface.co/docs/transformers/tokenizer_summary"}
+  - {title: "Hugging Face LLM Course: WordPiece tokenization", url: "https://huggingface.co/learn/llm-course/chapter6/6"}
   - {title: "Hugging Face LLM Course: Tokenizers", url: "https://huggingface.co/learn/llm-course/chapter2/4"}
+  - {title: "OpenAI Cookbook: How to count tokens with tiktoken", url: "https://developers.openai.com/cookbook/examples/how_to_count_tokens_with_tiktoken"}
   - {title: "Claude docs: Token counting", url: "https://platform.claude.com/docs/en/build-with-claude/token-counting"}
-last_verified: 2026-12-25
+last_verified: 2026-12-27
 questions:
   - id: q-tokenization-1
     type: multiple_choice
@@ -34,30 +36,85 @@ questions:
       - "The model name decides how many characters one token has"
     correct: 1
 ---
-A language model cannot read letters or words directly. It works on numbers. A **tokenizer** is the component that converts text into numbers before the model sees it, and back into text afterwards. The pieces it cuts text into are called **tokens**.
+## What it is
+
+A language model cannot read letters or words directly. It works on numbers. A **tokenizer** is the component that converts text into numbers before the model sees it, and converts the model's numbers back into text afterwards.
+
+The pieces a tokenizer cuts text into are called **tokens**. A token can be a whole word, part of a word, a single character, or punctuation. The tokenizer owns a fixed table called the **vocabulary**, which gives every token an integer **ID**. Turning text into IDs is called **encoding**; turning IDs back into text is **decoding**.
 
 ## Why it matters
 
-Everything you meet when building with LLMs is measured in tokens: how much text fits in a request, how long an answer can be, and what a call costs. If you think in words or characters, your estimates will be off.
+Almost everything you meet when building with LLMs is measured in tokens, not words or characters:
+
+- **Limits.** How much text fits in one request, and how long an answer can be.
+- **Cost.** API usage is typically priced per token.
+- **Behaviour.** The model never sees individual letters, only token IDs. That is one reason tasks such as counting the letters in a word can go wrong.
+
+If you estimate in words or characters, your budgets and bills will be off.
+
+## When to use it
+
+You rarely call a tokenizer for fun. You reach for one when you need to:
+
+- check that a prompt plus the expected answer fits in the **context window**;
+- **estimate the cost** of a request before you send it;
+- **split documents into chunks** of a known token size, for example for retrieval;
+- **debug** odd behaviour, such as a model struggling with a rare word, an identifier or non-English text.
+
+For a short chat message you can usually ignore it and let the API handle it. Once you work with long inputs, budgets or batch jobs, count tokens.
 
 ## How it works
 
-Encoding happens in two steps. First the tokenizer **splits** the text into tokens. Then it looks each token up in its **vocabulary** (a fixed table of known tokens) and replaces it with an integer **ID**. Those IDs are what the model receives. **Decoding** runs the other way: IDs become tokens, and the tokens are joined into readable text.
+Encoding runs in a few steps:
 
-Where to cut is the interesting part:
+1. **Split.** The tokenizer cuts the text into pieces. A first rule often splits on spaces and punctuation, then a learned vocabulary splits further.
+2. **Look up.** Each piece is replaced by its integer ID from the vocabulary.
+3. **Model.** The model reads the IDs and produces new IDs, one at a time.
+4. **Decode.** The output IDs are turned back into text.
 
-- **Whole words** give a huge vocabulary, and any word not in it becomes an "unknown" token, which loses information.
-- **Single characters** give a tiny vocabulary and no unknowns, but sequences get much longer and each piece carries little meaning.
-- **Subwords** sit in between. Frequent words stay whole; rare words are built from smaller pieces. For example, "annoyingly" might become `annoying` + `ly`.
+The vocabulary is built **before** the model is trained, from a large body of text, and then stays fixed. The model learns to work with that exact vocabulary, so a model and its tokenizer belong together.
 
-A popular way to build a subword vocabulary is **byte pair encoding (BPE)**: start from single characters and repeatedly merge the most frequent adjacent pair into a new token. Byte-level BPE starts from the 256 possible byte values, so any text can be encoded without an unknown token.
+## Types and variants
+
+Where to cut is the key design choice.
+
+| Approach | Idea | Trade-off |
+|---|---|---|
+| Word-level | One token per word | Huge vocabulary. A word that is not in it becomes an "unknown" token, so new words cannot be handled. |
+| Character-level | One token per character | Tiny vocabulary and no unknowns, but sequences become much longer and each token carries little meaning. |
+| Subword | Frequent words stay whole, rare words split into pieces | Compact vocabulary and few unknowns. This is the common choice for LLMs. |
+
+Popular subword algorithms include:
+
+- **Byte pair encoding (BPE)** starts from single characters and repeatedly merges the most frequent neighbouring pair into a new token. **Byte-level BPE** starts from the 256 possible byte values, so every text can be encoded without an unknown token.
+- **WordPiece** (used by BERT-style models) learns its vocabulary in a similar way but picks merges differently. At encode time it finds the longest piece in the vocabulary that matches the start of the word, and repeats.
+- **Unigram** starts with many candidate pieces and removes the least useful ones until the vocabulary is the target size.
+- **SentencePiece** is a library that applies BPE or Unigram to raw text, treating the space as part of the text. That helps with languages that do not put spaces between words.
+
+## Worked example
+
+Here is the toy example used in the Hugging Face docs. Suppose the training words are `hug` (10 times), `pug` (5), `pun` (12), `bun` (4) and `hugs` (5). BPE starts with single characters and counts neighbouring pairs:
 
 ```text
-text   : "Let's do tokenization!"
-tokens : ["Let", "'s", " do", " token", "ization", "!"]   (illustrative split)
-ids    : [1234, 56, 78, 9012, 3456, 7]                    (illustrative numbers)
+most frequent pair: "u" + "g"  ->  merge into "ug"
+next frequent pair: "u" + "n"  ->  merge into "un"
+vocabulary now has: b g h n p s u ug un
 ```
 
-## A common mistake
+After these merges `hugs` is cut as `h` + `ug` + `s`. A real tokenizer keeps merging until it reaches its target vocabulary size.
 
-Assuming token counts are portable. A tokenizer and its vocabulary belong to a model: the Hugging Face course stresses using the same rules and vocabulary the model was pretrained with. Vendors also change tokenizers between model generations; one vendor's docs warn that a newer tokenizer produced noticeably more tokens for the same text, and its token counter returns an *estimate*. Always count with the tokenizer or counting tool of the exact model you will call, and re-check when you switch models.
+Real tokenizers work the same way at scale. OpenAI's tiktoken cookbook shows one encoding splitting `"tiktoken is great!"` into `t`, `ik`, `token`, ` is`, ` great` and `!`. Notice that the space is attached to the start of a word, which is typical. The cookbook also notes that different models use different encodings, so the same string can split differently.
+
+## Common mistakes
+
+- **Counting words or characters instead of tokens.** Rules of thumb vary with the language and the tokenizer, so measure instead of guessing.
+- **Counting with the wrong tokenizer.** A tokenizer belongs to a model. Vendors also change tokenizers between model generations, and a token counter may return an estimate. Count with the tool for the exact model you will call, and re-check when you switch models.
+- **Assuming token boundaries match word boundaries.** One word can be several tokens, and a token can start with a space.
+- **Decoding single tokens carelessly.** A token does not always end on a character boundary, so decoding one token on its own can give broken text.
+
+## Key takeaways
+
+- A tokenizer turns text into integer IDs for the model, and back again.
+- Limits, cost and speed are measured in tokens.
+- Subword tokenizers keep common words whole and split rare words into known pieces.
+- Always count tokens with the tokenizer that belongs to the model you use.

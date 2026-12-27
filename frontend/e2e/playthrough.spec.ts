@@ -103,10 +103,11 @@ test("play-through: title, skip placement, map, tokenization by keyboard, persis
   await page.reload();
   await expect(page.getByTestId("hud-xp-value")).toHaveText(String(finalXp));
   expect(await hudHearts(page)).toBe(4);
-  await expect(
-    page.getByTestId("world-llms").getByRole("link", { name: "Tokenization" }),
-  ).toBeVisible();
-  await expect(page.getByTestId("world-llms").getByText("(completed)").first()).toBeVisible();
+  await expect(page.getByTestId("world-llms").getByRole("link", { name: "Tokenization" })).toBeVisible();
+  await expect(page.getByTestId("world-llms").getByRole("link", { name: "Tokenization" })).toHaveAttribute(
+    "data-state",
+    "completed",
+  );
   await expect(
     page.getByTestId("world-llms").getByText(/^1 of \d+ available concepts completed/),
   ).toBeVisible();

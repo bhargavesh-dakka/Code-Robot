@@ -183,6 +183,8 @@ describe("LabView real mode", () => {
     concept_id: "c",
     intro_md: "Intro",
     real_mode: null,
+    sandbox: null,
+    sandbox_completed: false,
     completed_step_ids: [],
     steps: [{ id: "s", prompt: "p", question: { id: "q", type: "fill_blank", prompt: "x ___" } }],
   };

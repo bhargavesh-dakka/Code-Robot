@@ -21,6 +21,18 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // The sandbox worker runs learner code, so its own CSP forbids every network request; only eval is allowed.
+  async headers() {
+    return [
+      {
+        source: "/sandbox/worker.js",
+        headers: [
+          { key: "Content-Security-Policy", value: "default-src 'none'; script-src 'unsafe-eval'" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
+    ];
+  },
   // The browser only ever calls relative /api/... URLs; Next proxies them to the backend.
   async rewrites() {
     const apiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:8000";

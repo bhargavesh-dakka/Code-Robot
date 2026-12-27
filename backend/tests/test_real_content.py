@@ -73,7 +73,7 @@ def test_every_lesson_meets_the_quality_bar(catalog):
         assert len({q.type for q in concept.questions}) >= 2, where
         assert concept.sources, where
         assert all(s.url.startswith("https://") for s in concept.sources), where
-        assert 150 <= len(concept.lesson_md.split()) <= 700, f"{where}: {len(concept.lesson_md.split())} words"
+        assert 150 <= len(concept.lesson_md.split()) <= 1700, f"{where}: {len(concept.lesson_md.split())} words"
         assert "SAMPLE" not in concept.lesson_md, where
         assert "<script" not in concept.lesson_md.lower(), where
 
@@ -89,13 +89,18 @@ def test_multiple_choice_correct_index_is_not_always_the_same(catalog):
     assert all(positions.count(i) / len(positions) < 0.5 for i in set(positions))
 
 
-def test_labs_two_per_live_world_with_three_steps(catalog):
-    by_world: dict[str, list[str]] = {}
+def test_labs_are_well_formed_and_linked_to_their_concept(catalog):
     for lab in catalog.labs.values():
-        by_world.setdefault(catalog.concepts[lab.concept_id].world, []).append(lab.id)
-        assert len(lab.steps) >= 3, lab.id
-        assert catalog.concepts[lab.concept_id].lab == lab.id
-    assert {w: len(ids) for w, ids in by_world.items()} == {"llms": 2, "rag": 2}
+        concept = catalog.concepts[lab.concept_id]
+        assert concept.lab == lab.id, f"{lab.id}: concept '{concept.id}' points at '{concept.lab}'"
+        assert concept.world in LIVE_WORLDS, lab.id
+        if lab.steps:
+            assert len(lab.steps) >= 3, f"{lab.id}: warm-up steps should come as a set of at least 3"
+        assert lab.steps or lab.sandbox, lab.id
+    labs_per_concept = [c.lab for c in catalog.concepts.values() if c.lab]
+    assert len(labs_per_concept) == len(set(labs_per_concept)), "two concepts share a lab"
+    if REQUIRE_RICH_LESSONS_EVERYWHERE:
+        assert all(c.lab for c in live_concepts(catalog)), "every live concept needs a lab"
 
 
 def test_placement_has_questions_in_every_tier(catalog):
@@ -158,3 +163,60 @@ def test_question_ids_are_conventional_and_prompts_are_not_empty(catalog):
         for step in lab.steps:
             assert step.question.id.startswith(f"q-lab-{lab.id.removesuffix('-lab')}-"), step.question.id
             assert step.mock_output.strip(), f"{lab.id}/{step.id}"
+
+
+RICH_HEADINGS = [
+    "What it is",
+    "Why it matters",
+    "When to use it",
+    "How it works",
+    "Types and variants",
+    "Worked example",
+    "Common mistakes",
+    "Key takeaways",
+]
+# Flip to True once every lesson has been expanded to the full what/why/when/how/types/example structure.
+REQUIRE_RICH_LESSONS_EVERYWHERE = False
+
+
+def _h2_headings(markdown: str) -> list[str]:
+    import re
+
+    in_code = False
+    headings = []
+    for line in markdown.splitlines():
+        if line.startswith("```"):
+            in_code = not in_code
+        elif not in_code and (match := re.match(r"^## (.+?)\s*$", line)):
+            headings.append(match.group(1))
+    return headings
+
+
+def test_expanded_lessons_follow_the_full_structure(catalog):
+    expanded = [
+        c
+        for c in live_concepts(catalog)
+        if REQUIRE_RICH_LESSONS_EVERYWHERE or "## What it is" in c.lesson_md
+    ]
+    assert expanded, "expected at least one expanded lesson"
+    for concept in expanded:
+        where = f"concept '{concept.id}'"
+        assert _h2_headings(concept.lesson_md) == RICH_HEADINGS, where
+        words = len(concept.lesson_md.split())
+        assert 600 <= words <= 1700, f"{where}: {words} words"
+        assert not concept.lesson_md.lstrip().startswith("# "), f"{where}: starts with a title heading"
+
+
+def test_every_expanded_lesson_has_a_verified_sandbox_lab(catalog):
+    for concept in live_concepts(catalog):
+        if not (REQUIRE_RICH_LESSONS_EVERYWHERE or "## What it is" in concept.lesson_md):
+            continue
+        assert concept.lab, f"concept '{concept.id}' has no lab"
+        lab = catalog.labs[concept.lab]
+        assert lab.sandbox is not None, f"lab '{lab.id}' has no sandbox"
+        sandbox = lab.sandbox
+        assert 3 <= len(sandbox.tests) <= 12, lab.id
+        assert len(sandbox.guide) >= 3, f"{lab.id}: needs at least 3 guide sections"
+        assert len(sandbox.hints) >= 2, f"{lab.id}: needs at least 2 hints"
+        assert "TODO" in sandbox.starter_code, f"{lab.id}: starter code should mark what to write"
+        assert "TODO" not in sandbox.solution_code, lab.id

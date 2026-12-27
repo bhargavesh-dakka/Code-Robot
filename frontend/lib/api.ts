@@ -90,6 +90,13 @@ export const submitBoss = (worldId: string, answers: Record<string, Answer>) =>
 export const getLab = (id: string) => request<Lab>(`/api/labs/${enc(id)}`);
 export const answerLabStep = (labId: string, stepId: string, answer: Answer) =>
   request<LabStepResult>(`/api/labs/${enc(labId)}/steps/${enc(stepId)}`, { answer });
+export const getSandboxSolution = (labId: string) =>
+  request<{ solution_code: string }>(`/api/labs/${enc(labId)}/sandbox/solution`);
+export const completeSandbox = (labId: string) =>
+  request<{ sandbox_completed: boolean; lab_completed: boolean }>(
+    `/api/labs/${enc(labId)}/sandbox/complete`,
+    {},
+  );
 export const getPlacement = () => request<Placement>("/api/placement");
 export const submitPlacement = (answers: Record<string, Answer>) =>
   request<PlacementResult>("/api/placement", { answers });

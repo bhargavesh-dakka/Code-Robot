@@ -13,3 +13,20 @@ steps:
     mock_output: "[101, 2023, 102]"
 real_mode:
   prompt_template: "Say hello"
+sandbox:
+  task_md: "Write a function `double(n)` that returns `n` times two."
+  starter_code: |
+    function double(n) {
+      // TODO: return n times two
+    }
+  solution_code: |
+    function double(n) {
+      return n * 2;
+    }
+  tests:
+    - {name: "doubles a positive number", expr: "double(21)", expected: 42}
+    - {name: "doubles zero", expr: "double(0)", expected: 0}
+  hints:
+    - "Use the * operator."
+  guide:
+    - {title: "Goal", body_md: "Practice writing a tiny function."}

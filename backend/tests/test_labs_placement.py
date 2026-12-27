@@ -60,8 +60,12 @@ def test_invalid_step_shape_and_unknown_ids(client):
 def test_all_steps_awards_lab_badge_once(client):
     lab_step(client, "s1", lab_order_answer(client))
     done = lab_step(client, "s2", "encode").json()
-    assert done["lab_completed"] is True
+    # lab-alpha also has a sandbox, which must be finished too.
+    assert done["lab_completed"] is False
+    assert client.get("/api/profile").json()["badges"] == []
+    assert client.post("/api/labs/lab-alpha/sandbox/complete").json()["lab_completed"] is True
     lab_step(client, "s2", "encode")
+    client.post("/api/labs/lab-alpha/sandbox/complete")
     assert client.get("/api/profile").json()["badges"] == ["lab:lab-alpha"]
 
 

@@ -21,6 +21,8 @@ const lab: Lab = {
   concept_id: "tokenization",
   intro_md: "Count some tokens.",
   real_mode: null,
+  sandbox: null,
+  sandbox_completed: false,
   completed_step_ids: [],
   steps: [
     {
