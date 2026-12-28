@@ -8,7 +8,7 @@ lab: hallucinations-lab
 sources:
   - {title: "Kalai et al.: Why Language Models Hallucinate (arXiv:2509.04664)", url: "https://arxiv.org/abs/2509.04664"}
   - {title: "Claude docs: Reduce hallucinations", url: "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-hallucinations-1
     type: multiple_choice
@@ -22,7 +22,7 @@ questions:
   - id: q-hallucinations-2
     type: fill_blank
     prompt: "A technique that reduces, but does not eliminate, hallucinations is to give the model explicit permission to say \"I ___ know\" when unsure."
-    accepted: [don't, dont, do not]
+    accepted: [don't, dont, do not, "don’t"]
   - id: q-hallucinations-3
     type: ordering
     prompt: "Order the quote-first workflow for answering from a long document."

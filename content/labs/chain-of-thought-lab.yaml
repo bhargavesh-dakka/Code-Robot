@@ -96,17 +96,17 @@ sandbox:
     - name: "checkStep returns null for a line without an equation"
       expr: 'checkStep("Let us add the prices first")'
       expected: null
-    - name: "checkStep handles decimals and floating-point noise"
-      expr: '[checkStep("0.1 + 0.2 = 0.3"), checkStep("10 / 4 = 2.5"), checkStep("5 / 0 = 1")]'
-      expected: [true, true, false]
+    - name: "checkStep handles decimals, negative numbers and floating-point noise"
+      expr: '[checkStep("0.1 + 0.2 = 0.3"), checkStep("10 / 4 = 2.5"), checkStep("5 / 0 = 1"), checkStep("-2 * 3 = -6"), checkStep("2 - 5 = -3"), checkStep("2 - 5 = 3")]'
+      expected: [true, true, false, true, true, false]
     - name: "findBadSteps reports the line numbers of wrong equations only"
       expr: 'findBadSteps("Step 1: 4 * 3 = 13\nLet us check the change.\n20 - 13 = 7\n7 + 1 = 9")'
       expected: [1, 4]
   hints:
-    - "For `extractAnswer`, a regular expression such as `/the answer is\\s*:?\\s*([^\\r\\n]*)/gi` captures everything after the marker up to the end of the line. The `i` flag ignores case."
-    - "`[...text.matchAll(regex)]` gives every match (the regex needs the `g` flag). Take the last one, then `trim()` it and remove a trailing period with `.replace(/\\.+$/, \"\")`. Return `null` if there are no matches."
-    - "For `checkStep`, capture four groups: first number, operator, second number, result, e.g. `/(-?\\d+(?:\\.\\d+)?)\\s*([+\\-*\\/])\\s*(-?\\d+(?:\\.\\d+)?)\\s*=\\s*(-?\\d+(?:\\.\\d+)?)/`. If `line.match(...)` is `null`, return `null`. Convert the captures with `parseFloat`."
-    - "Compute the expected result with the operator, then compare with `Math.abs(result - c) < 1e-9` so floating-point noise does not matter. For `findBadSteps`, split on newlines, call `checkStep` on each line, and push `index + 1` when the result is exactly `false`."
+    - "For `extractAnswer`, a regular expression with the `i` flag (ignore case) can find the phrase \"the answer is\" and capture the rest of that line. Remember the optional colon and spaces between \"is\" and the value."
+    - "A regex with the `g` flag lets `[...text.matchAll(regex)]` return every match; take the last one, trim it and strip a trailing period. Return `null` if there are no matches."
+    - "For `checkStep`, capture four groups: first number, operator, second number and the result after `=`. Numbers can have a leading minus and decimals. If nothing matches, return `null`; otherwise convert with `parseFloat`, apply the operator and compare using a small tolerance (`Math.abs(result - c) < 1e-9`), not `===`."
+    - "Regexes you can use: `/the answer is\\s*:?\\s*([^\\r\\n]*)/gi` and `/(-?\\d+(?:\\.\\d+)?)\\s*([+\\-*\\/])\\s*(-?\\d+(?:\\.\\d+)?)\\s*=\\s*(-?\\d+(?:\\.\\d+)?)/`. For `findBadSteps`, split on newlines, call `checkStep` on each line and push `index + 1` only when the result is exactly `false`."
   guide:
     - title: "The goal"
       body_md: |

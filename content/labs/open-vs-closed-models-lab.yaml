@@ -89,18 +89,18 @@ sandbox:
     - name: "openness: a model with no downloadable weights is closed"
       expr: 'openness({weightsDownloadable: false, dataInfo: true, trainingCode: true, osiApprovedTerms: true})'
       expected: "closed"
-    - name: "openness: downloadable weights with missing training code are only open weights"
-      expr: 'openness({weightsDownloadable: true, dataInfo: true, trainingCode: false, osiApprovedTerms: true})'
-      expected: "open-weights"
+    - name: "openness: downloadable weights missing any one of data information, code or open terms are only open weights"
+      expr: '[openness({weightsDownloadable: true, dataInfo: true, trainingCode: false, osiApprovedTerms: true}), openness({weightsDownloadable: true, dataInfo: false, trainingCode: true, osiApprovedTerms: true}), openness({weightsDownloadable: true, dataInfo: true, trainingCode: true, osiApprovedTerms: false})]'
+      expected: ["open-weights", "open-weights", "open-weights"]
     - name: "openness: weights, data information, code and open terms together are open-source-ai"
       expr: 'openness({weightsDownloadable: true, dataInfo: true, trainingCode: true, osiApprovedTerms: true})'
       expected: "open-source-ai"
     - name: "licenceVerdict: an unread licence means read-the-licence"
       expr: '[licenceVerdict({allowsCommercial: null}, true), licenceVerdict(null, false)]'
       expected: ["read-the-licence", "read-the-licence"]
-    - name: "licenceVerdict: a non-commercial licence blocks commercial use but not non-commercial use"
-      expr: '[licenceVerdict({allowsCommercial: false}, true), licenceVerdict({allowsCommercial: false}, false)]'
-      expected: ["blocked", "ok"]
+    - name: "licenceVerdict: only a non-commercial licence combined with a commercial plan is blocked"
+      expr: '[licenceVerdict({allowsCommercial: false}, true), licenceVerdict({allowsCommercial: false}, false), licenceVerdict({allowsCommercial: true}, true)]'
+      expected: ["blocked", "ok", "ok"]
     - name: "recommend: with no special requirement the answer is hosted with one reason"
       expr: '(function () { const r = recommend({needsPrivateData: false, needsWeights: false, hasOps: false, commercial: true, licence: {allowsCommercial: true}}); return [r.choice, r.reasons.length]; })()'
       expected: ["hosted", 1]
@@ -115,7 +115,7 @@ sandbox:
       expected: ["none", 2]
   hints:
     - "For `openness`, check the cheapest question first: if `model.weightsDownloadable` is false, you can return immediately. Only then ask whether all three other fields are true."
-    - "For `licenceVerdict`, handle the unknown case before anything else. `licence == null || licence.allowsCommercial == null` catches both a missing licence and a `null` note. Then `blocked` needs BOTH a commercial plan and `allowsCommercial === false`."
+    - "For `licenceVerdict`, handle the unknown case before anything else: both a missing licence (`null`) and a `null` note mean \"read-the-licence\". Then `blocked` needs BOTH a commercial plan and a licence that says commercial use is not allowed."
     - "For `recommend`, build a `reasons` array and `push` one string per rule that fires. Return the early `hosted` answer first, then add the private-data, weights and operations reasons, then call `licenceVerdict` and add one last reason if the verdict is not `ok`."
     - "Shape of `recommend`: `if (!req.needsPrivateData && !req.needsWeights) return {choice: \"hosted\", reasons: [...]}`; then push reasons; then `const verdict = licenceVerdict(req.licence, req.commercial)`; `blocked` -> choice `none`, `read-the-licence` -> choice `read-the-licence`, otherwise `self-run`."
   guide:

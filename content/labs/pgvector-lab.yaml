@@ -101,6 +101,9 @@ sandbox:
     - name: "<=> ranks the row with the smallest angle first"
       expr: 'orderBy([{id: "A", embedding: [1, 2, 3]}, {id: "B", embedding: [4, 5, 6]}], [3, 1, 2], "<=>", 2)'
       expected: ["B", "A"]
+    - name: "each operator ranks vectors of different lengths by its own measure"
+      expr: '["<->", "<#>", "<=>"].map((op) => orderBy([{id: "X", embedding: [10, 10]}, {id: "Y", embedding: [1, 0.1]}, {id: "P", embedding: [3, 0]}], [1, 0], op, 3))'
+      expected: [["Y", "P", "X"], ["X", "P", "Y"], ["P", "Y", "X"]]
     - name: "LIMIT cuts the list, and a big LIMIT returns every row"
       expr: '[orderBy([{id: "A", embedding: [1, 2, 3]}, {id: "B", embedding: [4, 5, 6]}], [3, 1, 2], "<#>", 1), orderBy([{id: "A", embedding: [1, 2, 3]}, {id: "B", embedding: [4, 5, 6]}], [3, 1, 2], "<#>", 10)]'
       expected: [["B"], ["B", "A"]]
@@ -131,7 +134,7 @@ sandbox:
 
         - Every operator returns something you sort **ascending**: smaller means nearer. The README explains that `<#>` returns the *negative* inner product because Postgres index scans only support ascending order. To get the real inner product, multiply the result by -1.
         - Cosine **distance** is `1 - cosine similarity`, so the README's recipe for similarity is `1 - (embedding <=> query)`.
-        - For vectors of length 1 (normalized), all three operators give the same ordering; the README recommends inner product for exact search on such vectors because it is the fastest to compute. For vectors of different lengths they can disagree.
+        - For vectors of length 1 (normalized), all three operators give the same ordering; the README recommends inner product for exact search on such vectors for best performance. For vectors of different lengths they can disagree.
         - With **no index**, pgvector does exact nearest-neighbour search. An approximate index (HNSW or IVFFlat) is faster but may return slightly different rows; it also has to be built for one specific operator class, such as `vector_cosine_ops` for `<=>`.
         - pgvector also has `<+>` (L1 distance) and operators for binary vectors; this exercise skips them.
     - title: "Approach"

@@ -89,6 +89,9 @@ sandbox:
     - name: "nearest ignores how long the stored vectors are"
       expr: 'nearest([1, 0], [{id: "long", vector: [5, 5]}, {id: "near", vector: [1, 0.1]}])'
       expected: "near"
+    - name: "nearest keeps the earlier entry on a tie"
+      expr: 'nearest([1, 0], [{id: "first", vector: [1, 0]}, {id: "second", vector: [3, 0]}])'
+      expected: "first"
     - name: "nearest returns null for an empty store"
       expr: 'nearest([1, 0], [])'
       expected: null

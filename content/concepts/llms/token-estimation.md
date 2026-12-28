@@ -9,7 +9,7 @@ sources:
   - {title: "OpenAI docs: Key concepts (tokens)", url: "https://developers.openai.com/api/docs/concepts"}
   - {title: "OpenAI Cookbook: How to count tokens with tiktoken", url: "https://developers.openai.com/cookbook/examples/how_to_count_tokens_with_tiktoken"}
   - {title: "Claude docs: Token counting", url: "https://platform.claude.com/docs/en/build-with-claude/token-counting"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-token-estimation-1
     type: multiple_choice
@@ -110,7 +110,7 @@ When the answer decides whether a request fits, prefer the **larger** estimate: 
 
 - **Using the English rule for other languages or code.** Measure with a real tokenizer.
 - **Counting only the user's text.** The system prompt, tool schemas and history count too.
-- **Using one vendor's tokenizer for another's model.** Different tokenizers give different counts, and Claude's docs say newer Claude models produce roughly 30% more tokens for the same text than older ones, so recount when you switch models.
+- **Using one vendor's tokenizer for another's model.** Different tokenizers give different counts, and Claude's docs say Claude 4.7 and later models produce about 30% more tokens for the same text than earlier ones (the exact increase depends on the content), so recount when you switch models.
 - **Forgetting the output budget.** The reply counts against the same window.
 - **Treating an estimate as exact.** After the call, the response's usage numbers are the truth.
 

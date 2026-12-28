@@ -108,9 +108,12 @@ sandbox:
     - name: "equal scores keep insertion order"
       expr: '(() => { const s = createStore(); upsert(s, "first", [1, 0], {}); upsert(s, "second", [2, 0], {}); return search(s, [1, 0], 2); })()'
       expected: ["first", "second"]
-    - name: "payloadOf returns the stored metadata"
-      expr: '(() => { const s = createStore(); upsert(s, "c1", [1, 0], {source: "hr.pdf", page: 3}); return payloadOf(s, "c1"); })()'
-      expected: {source: "hr.pdf", page: 3}
+    - name: "payloadOf returns the stored metadata of the requested id"
+      expr: '(() => { const s = createStore(); upsert(s, "c1", [1, 0], {source: "hr.pdf", page: 3}); upsert(s, "c2", [0, 1], {source: "faq.md", page: 1}); return payloadOf(s, "c2"); })()'
+      expected: {source: "faq.md", page: 1}
+    - name: "upsert replaces the payload along with the vector"
+      expr: '(() => { const s = createStore(); upsert(s, "c1", [1, 0], {version: 1}); upsert(s, "c1", [1, 0], {version: 2}); return payloadOf(s, "c1"); })()'
+      expected: {version: 2}
     - name: "payloadOf returns null for an unknown id"
       expr: 'payloadOf(createStore(), "nope")'
       expected: null

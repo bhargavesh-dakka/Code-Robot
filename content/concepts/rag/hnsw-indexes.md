@@ -9,7 +9,7 @@ sources:
   - {title: "Malkov & Yashunin: Hierarchical Navigable Small World graphs (arXiv 1603.09320)", url: "https://arxiv.org/abs/1603.09320"}
   - {title: "hnswlib: HNSW algorithm parameters", url: "https://github.com/nmslib/hnswlib/blob/master/ALGO_PARAMS.md"}
   - {title: "pgvector README: indexing and HNSW", url: "https://github.com/pgvector/pgvector"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-hnsw-indexes-1
     type: multiple_choice
@@ -50,7 +50,7 @@ questions:
 
 **Nearest-neighbour search** finds the stored vectors closest to a query vector. **Exact** search compares the query with every stored vector. That is fine for thousands of vectors and slow for millions. **Approximate nearest-neighbour (ANN)** search uses an **index**, a helper data structure, to inspect only a small part of the data. In return it may occasionally miss a true neighbour.
 
-**HNSW** (Hierarchical Navigable Small World) is one of the most widely used ANN indexes. It was introduced by Malkov and Yashunin. It stores vectors as a **proximity graph**: each vector is a node, linked to a few vectors near it. Searching means walking this graph toward the query.
+**HNSW** (Hierarchical Navigable Small World) is a widely used ANN index. It was introduced by Malkov and Yashunin. It stores vectors as a **proximity graph**: each vector is a node, linked to a few vectors near it. Searching means walking this graph toward the query.
 
 ## Why it matters
 

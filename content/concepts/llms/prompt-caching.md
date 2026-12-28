@@ -8,7 +8,7 @@ lab: prompt-caching-lab
 sources:
   - {title: "Claude docs: Prompt caching", url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"}
   - {title: "OpenAI docs: Prompt caching", url: "https://developers.openai.com/api/docs/guides/prompt-caching"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-prompt-caching-1
     type: multiple_choice

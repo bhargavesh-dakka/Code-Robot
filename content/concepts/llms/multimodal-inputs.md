@@ -8,7 +8,7 @@ lab: multimodal-inputs-lab
 sources:
   - {title: "Claude docs: Vision", url: "https://platform.claude.com/docs/en/build-with-claude/vision"}
   - {title: "OpenAI: Images and vision", url: "https://developers.openai.com/api/docs/guides/images-vision"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-multimodal-inputs-1
     type: multiple_choice
@@ -114,7 +114,7 @@ Cost intuition: Anthropic's page states that tokens per image depend on its size
 - **Ignoring image cost.** Images are tokens. Resize or crop to what the task needs.
 - **Sending tiny or blurry images.** Anthropic warns of errors with low-quality, rotated or very small images; OpenAI lists small text and rotation as weak spots.
 - **Trusting counts and positions blindly.** Both providers say counting objects and precise spatial reasoning can be approximate.
-- **Using image answers for high-stakes decisions unchecked.** Both docs say specialised medical images are not a suitable use, and Anthropic advises human oversight where precision matters.
+- **Using image answers for high-stakes decisions unchecked.** Both docs say the model is not suited to interpreting specialised medical scans such as CT or MRI, and Anthropic advises human oversight where precision matters.
 - **Assuming one API's format works elsewhere.** Part names and fields differ, so read the docs of the provider you call.
 
 ## Key takeaways

@@ -100,7 +100,7 @@ The paper's argument for step 2 is that the encoder works like a lossy compresso
 | Average of N documents | Mean of N sampled vectors | More model output per search; smooths out one-off mistakes |
 | Average plus the query | Mean of N document vectors and the query's own vector, so `1/(N+1)` each | The real question keeps a say; its mismatch with passages still pulls the vector |
 
-The paper describes both of the averaged forms. LlamaIndex ships a `HyDEQueryTransform` that wraps an existing query engine and has an `include_original` option, so the original query can be part of the lookup.
+The paper describes both of the averaged forms. LlamaIndex shows a `HyDEQueryTransform`, used through a `TransformQueryEngine` that wraps an existing query engine, with an `include_original` option so the original query can be part of the lookup.
 
 Related ideas: ordinary query rewriting (the previous lesson) produces another **question**, while HyDE produces a **document** to be embedded.
 

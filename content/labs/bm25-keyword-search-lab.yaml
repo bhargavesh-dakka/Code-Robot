@@ -124,6 +124,12 @@ sandbox:
     - name: "bm25Scores gives one score per document, 0 where the word is missing"
       expr: 'bm25Scores("Password", docs, 1.2, 0.75)'
       expected: [0.33588629894975325, 0.46209812037329684, 0, 0]
+    - name: "bm25Scores sums idf-weighted terms of a two-word query"
+      expr: 'bm25Scores("payment gateway", docs, 1.2, 0.75)'
+      expected: [0, 0, 0.8731514574788576, 0.33588629894975325]
+    - name: "bm25Scores counts a repeated query word once"
+      expr: 'bm25Scores("password password", docs, 1.2, 0.75)'
+      expected: [0.33588629894975325, 0.46209812037329684, 0, 0]
     - name: "bm25Rank sums the terms of a two-word query"
       expr: 'bm25Rank("payment gateway", docs, 1.2, 0.75)'
       expected: ["c", "d"]

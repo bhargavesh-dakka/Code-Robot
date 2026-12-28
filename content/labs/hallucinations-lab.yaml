@@ -101,9 +101,9 @@ sandbox:
     - name: "flagUnsupported flags only ratios strictly below the threshold"
       expr: '[flagUnsupported("Refunds take 50 business days.", "Refunds take 5 business days after approval.", 0.8), flagUnsupported("Refunds take 50 business days.", "Refunds take 5 business days after approval.", 0.9)]'
       expected: [[], ["Refunds take 50 business days."]]
-    - name: "flagUnsupported returns an empty list for an empty answer"
-      expr: 'flagUnsupported("", "Some source text.", 0.5)'
-      expected: []
+    - name: "flagUnsupported splits sentences after ! and ?, and returns an empty list for an empty answer"
+      expr: '[flagUnsupported("Is it free? Refunds take 5 business days! Shipping costs 40 dollars.", "Refunds take 5 business days after approval. Shipping costs 4 dollars.", 0.9), flagUnsupported("", "Some source text.", 0.5)]'
+      expected: [["Is it free?", "Shipping costs 40 dollars."], []]
   hints:
     - "`contentWords`: lowercase the sentence, then `sentence.toLowerCase().match(/[a-z0-9]+/g)` gives every run of letters and digits (or `null` when there are none, so use `|| []`)."
     - "Loop over those words, skipping any that are in `STOPWORDS` or already collected. A `Set` called `seen` makes the duplicate check easy."

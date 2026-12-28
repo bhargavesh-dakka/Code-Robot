@@ -97,9 +97,9 @@ sandbox:
     - name: "makeChildren returns an empty list for empty text"
       expr: 'makeChildren({id: "p", text: ""}, 3)'
       expected: []
-    - name: "searchChildren ranks by distinct matching words and respects k"
-      expr: 'searchChildren("refunds days", [{id: "r-0", parentId: "refunds", text: "refunds are issued within 14 days"}, {id: "r-1", parentId: "refunds", text: "digital items are not refundable"}, {id: "s-0", parentId: "shipping", text: "standard shipping takes 5 days"}], 2).map((c) => c.id)'
-      expected: ["r-0", "s-0"]
+    - name: "searchChildren ignores case, counts distinct words, breaks ties by order and keeps the best k"
+      expr: 'searchChildren("Beta alpha BETA", [{id: "c0", parentId: "p", text: "alpha alpha"}, {id: "c1", parentId: "p", text: "Alpha beta"}, {id: "c2", parentId: "p", text: "beta"}, {id: "c3", parentId: "p", text: "gamma"}], 2).map((c) => c.id)'
+      expected: ["c1", "c0"]
     - name: "searchChildren returns an empty list when nothing matches"
       expr: 'searchChildren("warranty", [{id: "r-0", parentId: "refunds", text: "refunds are issued within 14 days"}], 3)'
       expected: []

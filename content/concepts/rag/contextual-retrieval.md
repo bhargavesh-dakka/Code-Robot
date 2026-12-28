@@ -7,7 +7,7 @@ difficulty: advanced
 lab: contextual-retrieval-lab
 sources:
   - {title: "Anthropic: Introducing Contextual Retrieval", url: "https://www.anthropic.com/research/contextual-retrieval"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-contextual-retrieval-1
     type: multiple_choice

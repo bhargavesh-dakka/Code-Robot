@@ -90,6 +90,9 @@ sandbox:
     - name: "maxAbsError returns the largest absolute difference"
       expr: 'maxAbsError([1, 2, 3], [1.5, 2, 2])'
       expected: 1
+    - name: "maxAbsError ignores the sign of the difference"
+      expr: 'maxAbsError([1, 2], [3, 2])'
+      expected: 2
     - name: "roundTripBlocks with one big block matches per-tensor quantization"
       expr: 'roundTripBlocks([1.27, -1.27, 0.5, 0.333, 0], 5)'
       expected: [1.27, -1.27, 0.5, 0.33, 0]

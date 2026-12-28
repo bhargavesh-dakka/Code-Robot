@@ -8,7 +8,7 @@ lab: citations-lab
 sources:
   - {title: "Claude docs: Citations", url: "https://platform.claude.com/docs/en/build-with-claude/citations"}
   - {title: "LangChain docs: Improve retrieval quality (source metadata returned by a retrieval tool)", url: "https://docs.langchain.com/oss/python/langchain/retrieval-optimization.md"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-citations-1
     type: multiple_choice
@@ -31,7 +31,7 @@ questions:
   - id: q-citations-3
     type: fill_blank
     prompt: "Before showing a citation, verify that its id is in the ___ set that was actually sent to the model."
-    accepted: ["retrieved", "retrieved chunk", "retrieved chunks", "context"]
+    accepted: ["retrieved", "retrieved chunk", "retrieved chunks", "context", "returned", "provided", "supplied"]
   - id: q-citations-4
     type: multiple_choice
     prompt: "Every cited id passes the membership check. What has that proven?"
@@ -100,7 +100,7 @@ You retrieved two chunks:
 - `handbook#c3`: "Refunds are issued within 14 days of purchase."
 - `faq#c1`: "Gift cards cannot be refunded."
 
-The model answers: "Refunds arrive within 14 days [handbook#c3]. Gift cards cannot be refunded [faq#c1]. Shipping is free over a set amount [shop#c9]." Parsing gives three ids. Your checks give:
+The model answers: "Refunds arrive within 14 days [handbook#c3]. Gift cards cannot be refunded [faq#c1]. Shipping is free over a set amount [shop#c9]." Suppose you also asked the model to return a short supporting quote for each claim (for example as structured output). Parsing gives three ids. Your checks give:
 
 | Cited id | Quote the model gave | Result |
 |---|---|---|

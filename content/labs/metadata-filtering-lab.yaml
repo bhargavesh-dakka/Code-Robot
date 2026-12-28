@@ -125,6 +125,12 @@ sandbox:
     - name: "pre-filtering returns fewer than k only when fewer chunks match"
       expr: 'preFilterSearch(chunks, [1, 0], {dept: "hr", year: 2023}, 3)'
       expected: ["c5"]
+    - name: "pre-filtering never returns more than k results"
+      expr: 'preFilterSearch(chunks, [1, 0], {dept: "hr"}, 1)'
+      expected: ["c4"]
+    - name: "post-filtering keeps the matches that fall inside a larger top k"
+      expr: 'postFilterSearch(chunks, [1, 0], {dept: "hr"}, 5)'
+      expected: ["c4", "c5"]
   hints:
     - "`matchesFilter`: loop over the keys of the filter (`Object.keys(filter)`) and require that each one is present in `meta` and equal. `Array.prototype.every` is a good fit, and it returns true for an empty list of keys."
     - "The only difference between the two searches is the ORDER of two steps: pre-filter = filter, then take the top k; post-filter = take the top k, then filter."

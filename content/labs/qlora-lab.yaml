@@ -65,9 +65,15 @@ sandbox:
     - name: "effectiveBits has no overhead without blocks"
       expr: 'effectiveBits(16, 0, 0)'
       expected: 16
+    - name: "effectiveBits depends on block size and constant size"
+      expr: 'effectiveBits(8, 128, 16)'
+      expected: 8.125
     - name: "doubleQuantBits shrinks the overhead of the constants"
       expr: 'doubleQuantBits(4, 64, 32, 8, 256)'
       expected: 4.126953125
+    - name: "doubleQuantBits works for other block sizes"
+      expr: 'doubleQuantBits(4, 128, 32, 8, 128)'
+      expected: 4.064453125
     - name: "double quantization saves about 0.373 bits per parameter"
       expr: 'effectiveBits(4, 64, 32) - doubleQuantBits(4, 64, 32, 8, 256)'
       expected: 0.373046875
@@ -83,6 +89,9 @@ sandbox:
     - name: "qloraBytes adds the 16-bit adapters to the 4-bit base"
       expr: 'qloraBytes(7e9, 4.126953125, 14e6)'
       expected: 3639083984.375
+    - name: "qloraBytes counts the 16-bit adapters at two bytes each"
+      expr: 'qloraBytes(1000, 8, 10)'
+      expected: 1020
     - name: "QLoRA weights take under 27 percent of the 16-bit weights"
       expr: 'qloraBytes(7e9, 4.126953125, 14e6) / weightBytes(7e9, 16) < 0.27'
       expected: true

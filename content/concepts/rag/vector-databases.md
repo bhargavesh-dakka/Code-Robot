@@ -10,7 +10,7 @@ sources:
   - {title: "Qdrant docs: Overview", url: "https://qdrant.tech/documentation/overview/"}
   - {title: "pgvector README (exact vs approximate search)", url: "https://github.com/pgvector/pgvector"}
   - {title: "Sentence Transformers docs: Semantic Search", url: "https://sbert.net/examples/sentence_transformer/applications/semantic-search/README.html"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-vector-databases-1
     type: multiple_choice

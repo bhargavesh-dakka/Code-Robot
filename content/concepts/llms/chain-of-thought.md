@@ -10,7 +10,7 @@ sources:
   - {title: "Kojima et al.: Large Language Models are Zero-Shot Reasoners (arXiv:2205.11916)", url: "https://arxiv.org/abs/2205.11916"}
   - {title: "Claude docs: Thinking", url: "https://platform.claude.com/docs/en/build-with-claude/thinking"}
   - {title: "Claude docs: Thinking pricing", url: "https://platform.claude.com/docs/en/build-with-claude/thinking/pricing"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-chain-of-thought-1
     type: fill_blank

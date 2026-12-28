@@ -10,7 +10,7 @@ sources:
   - {title: "Vaswani et al.: Attention Is All You Need (HTML version, sections 3 and 4)", url: "https://arxiv.org/html/1706.03762v7"}
   - {title: "Hugging Face LLM Course: How do Transformers work?", url: "https://huggingface.co/learn/llm-course/chapter1/4"}
   - {title: "Hugging Face LLM Course: Transformer Architectures", url: "https://huggingface.co/learn/llm-course/chapter1/6"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-transformer-architecture-1
     type: multiple_choice
@@ -119,8 +119,8 @@ With a causal mask on a 4-token input, token 1 may see 1 position, token 2 sees 
 
 ## Common mistakes
 
-- **Thinking the model reads left to right like a recurrent network.** All positions in a layer are computed in parallel; the causal mask, not the order of computation, stops it peeking ahead.
-- **Forgetting position information.** Attention alone has no sense of order. Without positional encodings, shuffled input looks the same.
+- **Thinking the model reads left to right like a recurrent network.** When a layer processes a whole sequence (for example during training), all positions are computed in parallel; the causal mask, not the order of computation, stops a position peeking ahead.
+- **Forgetting position information.** The attention operation itself only compares vectors and has no built-in sense of order, which is why the paper adds positional encodings to the embeddings.
 - **Mixing up the families.** "Transformer" does not mean "chatbot". Encoder-only models do not generate text.
 - **Treating the paper's numbers as current.** The 6 layers, 512 width and 8 heads belong to the original base model; modern models differ. Check a model's own documentation.
 

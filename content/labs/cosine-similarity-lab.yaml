@@ -81,6 +81,9 @@ sandbox:
     - name: "rankBySimilarity keeps the original order for equal scores"
       expr: 'rankBySimilarity([1, 0], [{id: "x", vector: [2, 0]}, {id: "y", vector: [1, 0]}])'
       expected: ["x", "y"]
+    - name: "rankBySimilarity ranks by direction, not by raw dot product"
+      expr: 'rankBySimilarity([1, 0], [{id: "long", vector: [10, 10]}, {id: "aligned", vector: [1, 0.1]}])'
+      expected: ["aligned", "long"]
     - name: "rankBySimilarity returns an empty list for no items"
       expr: 'rankBySimilarity([1, 0], [])'
       expected: []

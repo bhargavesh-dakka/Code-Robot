@@ -108,6 +108,9 @@ sandbox:
     - name: "reassemble rebuilds the original text from overlapping chunks"
       expr: '[reassemble(["a b c", "c d e", "e f"], 1), reassemble(chunkWords("w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11", 4, 1), 1) === "w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11"]'
       expected: ["a b c d e f", true]
+    - name: "chunkWords and reassemble work for other overlap sizes"
+      expr: '[chunkWords("a b c d e f g h", 5, 3), reassemble(["a b c", "b c d"], 2), reassemble(["a b", "c d"], 0)]'
+      expected: [["a b c d e", "c d e f g", "e f g h"], "a b c d", "a b c d"]
     - name: "chunkRecords stores source, id and the start word of each chunk"
       expr: 'chunkRecords("handbook.pdf", "a b c d e", 3, 1)'
       expected:

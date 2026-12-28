@@ -81,6 +81,9 @@ sandbox:
     - name: "mergeLora handles a non-square matrix"
       expr: 'mergeLora([[1, 1, 1]], [[2]], [[1, 2, 3]], 1, 1)'
       expected: [[3, 5, 7]]
+    - name: "mergeLora does not change the original W0"
+      expr: '(() => { const W0 = [[1, 2], [3, 4]]; mergeLora(W0, [[1], [1]], [[1, 1]], 1, 1); return W0; })()'
+      expected: [[1, 2], [3, 4]]
   hints:
     - "Full fine-tuning trains every entry of the matrix. A matrix with d rows and k columns has how many entries?"
     - "LoRA trains two thin matrices: B has d x r entries and A has r x k entries. Add their sizes together."

@@ -9,7 +9,7 @@ sources:
   - {title: "Hinton, Vinyals and Dean, Distilling the Knowledge in a Neural Network", url: "https://arxiv.org/abs/1503.02531"}
   - {title: "Sanh et al., DistilBERT", url: "https://arxiv.org/abs/1910.01108"}
   - {title: "Gemini API Additional Terms of Service (example of provider output restrictions)", url: "https://ai.google.dev/gemini-api/terms"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-distillation-1
     type: multiple_choice

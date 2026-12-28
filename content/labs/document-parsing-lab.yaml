@@ -112,6 +112,14 @@ sandbox:
       expr: 'parse("#hashtag\n-5 degrees\n1.5 million users")'
       expected:
         - {type: "NarrativeText", text: "#hashtag -5 degrees 1.5 million users"}
+    - name: "parse trims each line, and accepts 6 but not 7 hash characters for a title"
+      expr: 'parse("  # Padded title  \n  text with spaces  \n  - item  \n###### Six\n####### Seven")'
+      expected:
+        - {type: "Title", text: "Padded title"}
+        - {type: "NarrativeText", text: "text with spaces"}
+        - {type: "ListItem", text: "item"}
+        - {type: "Title", text: "Six"}
+        - {type: "NarrativeText", text: "####### Seven"}
     - name: "keepTypes keeps only the requested types and preserves order"
       expr: 'keepTypes([{type: "Title", text: "A"}, {type: "NarrativeText", text: "B"}, {type: "ListItem", text: "C"}], ["Title", "ListItem"])'
       expected:

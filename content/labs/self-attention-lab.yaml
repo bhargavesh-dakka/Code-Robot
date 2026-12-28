@@ -79,9 +79,6 @@ sandbox:
     - name: "dot multiplies matching positions and adds them"
       expr: 'dot([1, 2, 3], [4, 5, 6])'
       expected: 32
-    - name: "dot of two empty vectors is zero"
-      expr: 'dot([], [])'
-      expected: 0
     - name: "softmax of equal scores gives equal weights"
       expr: 'softmax([0, 0])'
       expected: [0.5, 0.5]
@@ -94,6 +91,9 @@ sandbox:
     - name: "attentionWeights divides the scores by the square root of d_k"
       expr: 'attentionWeights([1, 0], [[1, 0], [0, 1]]).map((w) => Math.round(w * 1000) / 1000)'
       expected: [0.67, 0.33]
+    - name: "attentionWeights uses the query length for d_k, not the number of keys"
+      expr: 'attentionWeights([2, 2, 0, 0], [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]).map((w) => Math.round(w * 1000) / 1000)'
+      expected: [0.422, 0.422, 0.155]
     - name: "attend with a zero query averages the values"
       expr: 'attend([0, 0], [[1, 0], [0, 1]], [[2, 0], [0, 4]])'
       expected: [1, 2]

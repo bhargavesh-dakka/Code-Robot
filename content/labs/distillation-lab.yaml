@@ -82,6 +82,9 @@ sandbox:
     - name: "distillationLoss with soft weight 0 is just the hard-label loss"
       expr: 'distillationLoss([4, 1, 0], [3, 1, 0], 2, 0, 0)'
       expected: 0.16984601955628567
+    - name: "distillationLoss reads the probability of the given label"
+      expr: 'distillationLoss([4, 1, 0], [3, 1, 0], 2, 1, 0)'
+      expected: 2.1698460195562856
   hints:
     - "In softmax, divide every logit by T first. To avoid overflow, subtract the largest scaled logit from all of them before calling Math.exp; the final probabilities are unchanged."
     - "softCrossEntropy: compute p = softmax(teacher, T) and q = softmax(student, T), then add up -p[i] * Math.log(q[i]) over all classes."

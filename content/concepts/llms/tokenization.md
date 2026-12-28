@@ -11,7 +11,7 @@ sources:
   - {title: "Hugging Face LLM Course: Tokenizers", url: "https://huggingface.co/learn/llm-course/chapter2/4"}
   - {title: "OpenAI Cookbook: How to count tokens with tiktoken", url: "https://developers.openai.com/cookbook/examples/how_to_count_tokens_with_tiktoken"}
   - {title: "Claude docs: Token counting", url: "https://platform.claude.com/docs/en/build-with-claude/token-counting"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-tokenization-1
     type: multiple_choice
@@ -48,7 +48,7 @@ Almost everything you meet when building with LLMs is measured in tokens, not wo
 
 - **Limits.** How much text fits in one request, and how long an answer can be.
 - **Cost.** API usage is typically priced per token.
-- **Behaviour.** The model never sees individual letters, only token IDs. That is one reason tasks such as counting the letters in a word can go wrong.
+- **Behaviour.** The model sees token IDs, not individual letters. That can be one reason tasks such as counting the letters in a word go wrong.
 
 If you estimate in words or characters, your budgets and bills will be off.
 
@@ -103,7 +103,7 @@ vocabulary now has: b g h n p s u ug un
 
 After these merges `hugs` is cut as `h` + `ug` + `s`. A real tokenizer keeps merging until it reaches its target vocabulary size.
 
-Real tokenizers work the same way at scale. OpenAI's tiktoken cookbook shows one encoding splitting `"tiktoken is great!"` into `t`, `ik`, `token`, ` is`, ` great` and `!`. Notice that the space is attached to the start of a word, which is typical. The cookbook also notes that different models use different encodings, so the same string can split differently.
+Real tokenizers work the same way at scale. The OpenAI tiktoken cookbook encodes `"tiktoken is great!"` with its `o200k_base` encoding and gets 6 tokens, whose bytes decode to `t`, `ikt`, `oken`, ` is`, ` great` and `!`. Notice that the space is attached to the start of a word, which the cookbook calls typical. The cookbook also shows that different encodings split the same string differently: for `"2 + 2 = 4"` it reports 5 tokens with the older `r50k_base` encoding and 7 with `cl100k_base`.
 
 ## Common mistakes
 

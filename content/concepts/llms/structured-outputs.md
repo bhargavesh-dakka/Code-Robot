@@ -9,7 +9,7 @@ sources:
   - {title: "OpenAI docs: Structured model outputs", url: "https://developers.openai.com/api/docs/guides/structured-outputs"}
   - {title: "Claude docs: Structured outputs", url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"}
   - {title: "JSON Schema reference: object", url: "https://json-schema.org/understanding-json-schema/reference/object"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-structured-outputs-1
     type: multiple_choice
@@ -107,7 +107,7 @@ On Claude, the schema applies to the model's direct output, not to tool results 
 
 Input text: "Ada Lovelace asked about the Pro plan and wants a demo."
 
-Three possible replies, checked against the lead schema above:
+Three possible replies from a model that was only asked for JSON in the prompt (no schema enforcement), checked against the lead schema above:
 
 | Reply | Problem | Result |
 |---|---|---|

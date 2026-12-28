@@ -10,7 +10,7 @@ sources:
   - {title: "LangChain source: ParentDocumentRetriever", url: "https://raw.githubusercontent.com/langchain-ai/langchain/master/libs/langchain/langchain_classic/retrievers/parent_document_retriever.py"}
   - {title: "LangChain source: MultiVectorRetriever", url: "https://raw.githubusercontent.com/langchain-ai/langchain/master/libs/langchain/langchain_classic/retrievers/multi_vector.py"}
   - {title: "LlamaIndex docs: Recursive Retriever + Node References", url: "https://developers.llamaindex.ai/python/framework/integrations/retrievers/recursive_retriever_nodes/"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-parent-child-chunking-1
     type: multiple_choice

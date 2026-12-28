@@ -10,7 +10,7 @@ sources:
   - {title: "pgvector README (distance operators, cosine similarity)", url: "https://github.com/pgvector/pgvector"}
   - {title: "OpenAI docs: Vector embeddings (which distance function)", url: "https://developers.openai.com/api/docs/guides/embeddings"}
   - {title: "Sentence Transformers docs: Semantic Search", url: "https://sbert.net/examples/sentence_transformer/applications/semantic-search/README.html"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-cosine-similarity-1
     type: multiple_choice

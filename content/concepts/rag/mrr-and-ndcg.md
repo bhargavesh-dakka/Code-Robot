@@ -9,7 +9,7 @@ sources:
   - {title: "Wikipedia: Mean reciprocal rank", url: "https://en.wikipedia.org/wiki/Mean_reciprocal_rank"}
   - {title: "Wikipedia: Discounted cumulative gain", url: "https://en.wikipedia.org/wiki/Discounted_cumulative_gain"}
   - {title: "Wikipedia: Evaluation measures (information retrieval)", url: "https://en.wikipedia.org/wiki/Evaluation_measures_(information_retrieval)"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-mrr-and-ndcg-1
     type: multiple_choice

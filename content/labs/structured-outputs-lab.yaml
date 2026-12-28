@@ -102,15 +102,15 @@ sandbox:
       return errors.length > 0 ? { ok: false, errors } : { ok: true, data };
     }
   tests:
-    - name: "extractJson finds an object surrounded by prose"
-      expr: 'extractJson(`Sure! Here you go: {"name": "Ada", "age": 36} Hope that helps.`)'
+    - name: "extractJson returns the first object found in surrounding prose"
+      expr: 'extractJson(`Sure! Here you go: {"name": "Ada", "age": 36} and also {"x": 1}. Hope that helps.`)'
       expected: {"name": "Ada", "age": 36}
     - name: "extractJson keeps nested objects together"
       expr: 'extractJson(`Result: {"user": {"name": "Ada"}, "tags": ["a"]} done`)'
       expected: {"user": {"name": "Ada"}, "tags": ["a"]}
-    - name: "extractJson ignores braces inside strings"
-      expr: 'extractJson(`{"note": "use } carefully"} trailing text`)'
-      expected: {"note": "use } carefully"}
+    - name: "extractJson ignores braces inside strings, including after an escaped quote"
+      expr: '[extractJson(`{"note": "use } carefully"} trailing text`), extractJson(`{"q": "say \\"}\\" now"} end`)]'
+      expected: [{"note": "use } carefully"}, {"q": "say \"}\" now"}]
     - name: "extractJson returns null when there is no object"
       expr: 'extractJson("No data here.")'
       expected: null

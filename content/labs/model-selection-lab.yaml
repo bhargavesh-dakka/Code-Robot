@@ -74,9 +74,9 @@ sandbox:
     - name: "meetsRequirements accepts a context window exactly equal to the minimum"
       expr: 'meetsRequirements({ name: "E", context: 100000, vision: false, scores: {} }, { minContext: 100000, vision: false })'
       expected: true
-    - name: "meetsRequirements rejects a text-only model when vision is required"
-      expr: 'meetsRequirements({ name: "T", context: 200000, vision: false, scores: {} }, { minContext: 1000, vision: true })'
-      expected: false
+    - name: "meetsRequirements checks vision only when it is required, and accepts a model that has it"
+      expr: '[meetsRequirements({ name: "T", context: 200000, vision: false, scores: {} }, { minContext: 1000, vision: true }), meetsRequirements({ name: "V", context: 200000, vision: true, scores: {} }, { minContext: 1000, vision: true }), meetsRequirements({ name: "V", context: 200000, vision: true, scores: {} }, { minContext: 1000, vision: false })]'
+      expected: [false, true, true]
     - name: "weightedScore multiplies each weight by its score and adds them up"
       expr: 'weightedScore({ name: "Alpha", context: 1, vision: false, scores: { quality: 9, speed: 4, cost: 3 } }, { quality: 5, speed: 3, cost: 2 })'
       expected: 63

@@ -71,23 +71,23 @@ sandbox:
     - name: "retryDelay never exceeds the cap"
       expr: '[3, 4, 5].map((a) => retryDelay(a, null, 500, 10000))'
       expected: [4000, 8000, 10000]
-    - name: "retryDelay obeys a delay the server asked for, even over the cap"
-      expr: '[retryDelay(0, 7000, 500, 10000), retryDelay(5, 20000, 500, 10000)]'
-      expected: [7000, 20000]
+    - name: "retryDelay obeys a delay the server asked for, even over the cap or when it is zero"
+      expr: '[retryDelay(0, 7000, 500, 10000), retryDelay(5, 20000, 500, 10000), retryDelay(2, 0, 500, 10000)]'
+      expected: [7000, 20000, 0]
     - name: "shouldRetry retries 429 and server errors while attempts remain"
       expr: '[429, 500, 503].map((s) => shouldRetry(s, 0, 3))'
       expected: [true, true, true]
     - name: "shouldRetry never retries other client errors"
-      expr: '[400, 401, 404].map((s) => shouldRetry(s, 0, 3))'
-      expected: [false, false, false]
+      expr: '[400, 401, 404, 428, 499].map((s) => shouldRetry(s, 0, 3))'
+      expected: [false, false, false, false, false]
     - name: "shouldRetry stops once the attempts are used up"
       expr: '[shouldRetry(429, 2, 3), shouldRetry(429, 3, 3)]'
       expected: [true, false]
   hints:
-    - "For `allowRequest`, first keep only the timestamps that still count: `timestamps.filter((t) => now - t < windowMs)`. Then compare how many are left with `limit`."
-    - "For `retryDelay`, check `retryAfterMs` first. Use `retryAfterMs !== null` (and watch out for `undefined`). For the backoff, the delay for attempt `n` is `baseMs * 2 ** n`; wrap it in `Math.min(capMs, ...)`."
-    - "For `shouldRetry`, return `false` early when `attempt >= maxAttempts`. After that only two kinds of status are worth another try: exactly `429`, or any status `>= 500`."
-    - "Whole solution shape: `allowRequest` = `inWindow.length < limit`; `retryDelay` = server value if present, else `Math.min(capMs, baseMs * 2 ** attempt)`; `shouldRetry` = `attempt < maxAttempts && (status === 429 || status >= 500)`."
+    - "For `allowRequest`, first decide which earlier timestamps still count (the ones less than `windowMs` old), then compare how many are left with `limit`."
+    - "For `retryDelay`, handle the case where the server gave a wait time first, and take care that a wait of `0` is still a value the server gave. Otherwise the delay for attempt `n` is `baseMs` doubled `n` times, and it can never exceed `capMs`."
+    - "For `shouldRetry`, return `false` early once the attempts are used up. After that only two kinds of status are worth another try: exactly `429`, or any status of `500` and above."
+    - "Whole solution shape: `allowRequest` = `timestamps.filter((t) => now - t < windowMs).length < limit`; `retryDelay` = server value if not null, else `Math.min(capMs, baseMs * 2 ** attempt)`; `shouldRetry` = `attempt < maxAttempts && (status === 429 || status >= 500)`."
   guide:
     - title: "The goal"
       body_md: |
@@ -102,7 +102,7 @@ sandbox:
       body_md: |
         Providers cap usage along several dimensions at once, such as **requests per minute**, **tokens per minute** and **requests per day**. Provider docs say that exceeding *any one* of them triggers a rate-limit error. For example, one provider's docs note that with a limit of 20 requests per minute, a 21st request within a minute fails even if token limits are untouched. The usual HTTP status for this is **429**.
 
-        When a call fails, retrying immediately can make things worse. The standard remedy is **exponential backoff**: wait a little, and double the wait after every failure, with a **cap** so waits do not grow forever. Providers may also tell you exactly how long to wait (for example in a `Retry-After` response header), and if they do, you should follow it. Not every error is worth retrying: client errors such as 400 or 401 will fail again unchanged, while 429 and server errors (5xx) may succeed later.
+        When a call fails, retrying immediately can make things worse. The standard remedy is **exponential backoff**: wait a little, and double the wait after every failure, with a **cap** so waits do not grow forever. Providers may also tell you exactly how long to wait (for example in a `Retry-After` response header), and if they do, you should follow it. Not every error is worth retrying: client errors such as 400 or 401 will fail again unchanged, while 429 and server errors (5xx) may succeed later. **Simplification:** real providers can also return a 429 for billing or quota problems, which waiting will not fix, so a real client checks the error code too; this toy only looks at the status.
 
         **Simplifications in this lab.** Real providers may count limits in different ways (fixed windows, token buckets, per-project scopes), and their numbers change, so check your provider's own rate-limit page and dashboard. Production backoff also adds **jitter** (a random extra delay, so many clients do not all retry at the same instant). Jitter needs randomness, which the sandbox forbids, so it is left out here.
     - title: "Approach"

@@ -120,7 +120,7 @@ sandbox:
         The vocabulary is just a lookup table from token to number. Whatever is **not** in the table becomes an `<unk>` ("unknown") token, and its meaning is lost. That is the main weakness of word-level tokenizing.
     - title: "Step 1: cut the text"
       body_md: |
-        Real tokenizers use learned rules. Yours uses a simple one: a token is either a **run of letters and digits** or a **single punctuation mark**. Whitespace only separates tokens and is dropped.
+        Real tokenizers use learned rules. Yours uses a simple one: a token is either a **run of word characters** (the ASCII letters, digits and underscore that `\w` matches) or a **single punctuation mark**. Whitespace only separates tokens and is dropped.
 
         In JavaScript, `"a, b".match(/\w+|[^\w\s]/g)` returns `["a", ",", "b"]`. Lowercasing here keeps the toy vocabulary small. Many real tokenizers are case-sensitive.
     - title: "Step 2 and 3: unknowns and subwords"

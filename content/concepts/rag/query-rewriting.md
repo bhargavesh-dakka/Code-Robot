@@ -63,7 +63,7 @@ Vector search compares the embedding of the query with the embeddings of stored 
 
 LangChain's docs name the symptom: relevant documents are missed when they are phrased differently from the question. Its guide lists transforming the query as the fix, because a user question "is not always a good search query".
 
-The chat case is the classic one. LangChain's reference notes that searching with only the newest message may lack context, while sending the whole conversation can add distracting text. A standalone question avoids both problems.
+The chat case is the classic one. LangChain's reference (for a class that is now deprecated, though its description of the idea still applies) notes that searching with only the newest message may lack context, while sending the whole conversation can add distracting text. A standalone question avoids both problems.
 
 ## When to use it
 

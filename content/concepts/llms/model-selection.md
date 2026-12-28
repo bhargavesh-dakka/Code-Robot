@@ -8,7 +8,7 @@ lab: model-selection-lab
 sources:
   - {title: "Claude docs: Choosing the right model", url: "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"}
   - {title: "OpenAI docs: Model selection", url: "https://developers.openai.com/api/docs/guides/model-selection"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-model-selection-1
     type: multiple_choice

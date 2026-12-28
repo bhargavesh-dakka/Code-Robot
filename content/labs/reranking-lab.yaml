@@ -86,6 +86,9 @@ sandbox:
     - name: "overlapScore is 0 for an empty query"
       expr: 'overlapScore("", "anything at all")'
       expected: 0
+    - name: "overlapScore counts a word once even if the text repeats it"
+      expr: 'overlapScore("refund", "refund refund refund")'
+      expected: 1
     - name: "rerank puts the best match first and keeps only topN"
       expr: 'rerank("refund window days", [{id:"c1",text:"Shipping takes five days"},{id:"c2",text:"Refund window is 30 days"},{id:"c3",text:"Refund requests need a receipt"},{id:"c4",text:"Our office dog is called Rex"}], overlapScore, 2)'
       expected: ["c2", "c1"]

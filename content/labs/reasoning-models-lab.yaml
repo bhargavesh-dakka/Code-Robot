@@ -89,9 +89,9 @@ sandbox:
       expected: [1200, 112]
   hints:
     - "Reasoning comes first, so it can use up to the whole cap. The answer only gets what is left after reasoning."
-    - "In `splitBudget`: `reasoning = Math.min(cap, reasoningNeeded)`, then `answer = Math.min(answerNeeded, cap - reasoning)`. The status is \"complete\" only when `reasoningNeeded + answerNeeded <= cap`."
+    - "In `splitBudget`, reasoning gets the smaller of the cap and what it needs. The answer gets the smaller of what it needs and what is left over. The status is \"complete\" only when both needs fit under the cap together."
     - "`billableOutputTokens` is the sum of the two parts that were actually generated (not the amounts that were needed)."
-    - "For `minimumCap`, multiply the total by `(100 + headroomPercent)` and divide by 100 as the last step, then `Math.ceil`. Using whole-number percentages avoids floating-point surprises such as `1.25 * ...`."
+    - "Code shape: `reasoning = Math.min(cap, reasoningNeeded)`; `answer = Math.min(answerNeeded, cap - reasoning)`; complete when `reasoningNeeded + answerNeeded <= cap`. For `minimumCap`, multiply the total by `(100 + headroomPercent)` and divide by 100 as the last step, then `Math.ceil`; whole-number percentages avoid floating-point surprises such as `1.25 * ...`."
   guide:
     - title: "The goal"
       body_md: |

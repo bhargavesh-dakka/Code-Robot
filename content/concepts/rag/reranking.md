@@ -11,7 +11,7 @@ sources:
   - {title: "LangChain docs: Improve retrieval quality (rerank retrieved documents)", url: "https://docs.langchain.com/oss/python/langchain/retrieval-optimization.md"}
   - {title: "Anthropic: Contextual Retrieval (reranking section)", url: "https://www.anthropic.com/research/contextual-retrieval"}
   - {title: "pgvector README (hybrid search, re-ranking)", url: "https://github.com/pgvector/pgvector"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-reranking-1
     type: ordering
@@ -56,9 +56,9 @@ Key terms:
 
 ## Why it matters
 
-A first-stage retriever must be cheap because it touches every chunk, so its ordering is rough. A chunk that truly answers the question may sit at position 12, while a loosely related one sits at position 2. A prompt has room for only a few chunks, and extra irrelevant text costs tokens and can distract the model.
+A first-stage retriever must be fast because it searches the whole collection, so its ordering is rough. A chunk that truly answers the question may sit at position 12, while a loosely related one sits at position 2. A prompt has room for only a few chunks, and extra irrelevant text costs tokens and can distract the model.
 
-Anthropic's contextual-retrieval write-up describes the benefit directly: reranking passes only the most relevant chunks to the model, which improves answers and reduces the cost and latency of generation. LangChain's guide says reranking usually gives the largest single quality gain among its retrieval techniques.
+Anthropic's contextual-retrieval write-up describes the benefit directly: reranking passes only the most relevant chunks to the model, which improves answers and reduces the cost and latency of generation. LangChain's guide says reranking usually produces the largest single quality gain, and that in most RAG applications the gain is worth the extra latency; test that on your own data.
 
 ## When to use it
 
@@ -92,7 +92,7 @@ The first stage uses a **bi-encoder**: it embeds the query and each document sep
 |---|---|---|
 | Cross-encoder you host | A model that scores (query, passage) pairs, run locally | No per-call fee, but you run and scale it |
 | Hosted rerank API | A provider scores your candidates over an API (LangChain's examples include Cohere and Voyage AI) | Simple to adopt; adds a network call per search |
-| Re-score with fuller vectors | Search a compact or partial index first, then reorder the shortlist with the original vectors (pgvector's README shows this for binary quantization) | Cheap and needs no extra model, but it only recovers accuracy lost to compression |
+| Re-score with fuller vectors | Search a compact or partial index first, then reorder the shortlist with the original vectors (pgvector's README shows this for binary quantization) | Needs no extra model, but it only recovers accuracy lost to compression |
 
 Whichever you choose, the contract is the same: candidates in, a better order out.
 

@@ -9,7 +9,7 @@ sources:
   - {title: "OpenAI: Reasoning models", url: "https://developers.openai.com/api/docs/guides/reasoning"}
   - {title: "Claude docs: Thinking", url: "https://platform.claude.com/docs/en/build-with-claude/thinking"}
   - {title: "Claude docs: Thinking pricing", url: "https://platform.claude.com/docs/en/build-with-claude/thinking/pricing"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-reasoning-models-1
     type: multiple_choice
@@ -34,7 +34,7 @@ questions:
       - ["Reasoning tokens", "Billed as output tokens even when not shown"]
   - id: q-reasoning-models-4
     type: ordering
-    prompt: "Order what happens when a reasoning model handles a request."
+    prompt: "Order what happens in the simple case, with no interleaved thinking, when a reasoning model handles a request."
     items:
       - "The model reads your prompt"
       - "It generates reasoning tokens to work through the problem"
@@ -61,7 +61,7 @@ Use a reasoning model or a higher reasoning setting when:
 - being right matters more than being fast;
 - the model will call tools and must decide what to do between calls.
 
-Prefer a lower setting or a non-reasoning model for latency-critical, simple or high-volume jobs such as short classification or field extraction. OpenAI's guide says to use its highest effort levels only when your own evals show a clear benefit that justifies the extra latency and cost.
+Prefer a lower setting or a non-reasoning model for latency-critical, simple or high-volume jobs such as short classification or field extraction. OpenAI's guide says to use its `xhigh` effort level only when your own evals show a clear benefit that justifies the extra latency and cost.
 
 ## How it works
 

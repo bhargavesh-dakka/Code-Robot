@@ -82,8 +82,8 @@ sandbox:
       expr: 'cacheReport([["sys", "q1"], ["sys", "q2"]], 2)'
       expected: [{"cached": 0, "fresh": 2}, {"cached": 0, "fresh": 2}]
     - name: "cacheReport uses the longest match among all earlier requests"
-      expr: 'cacheReport([["a", "b", "c", "d"], ["a", "x"], ["a", "b", "c", "z"]], 1)'
-      expected: [{"cached": 0, "fresh": 4}, {"cached": 1, "fresh": 1}, {"cached": 3, "fresh": 1}]
+      expr: 'cacheReport([["a", "b", "c", "d"], ["a", "x", "y"], ["q"], ["a", "x", "y", "z"]], 1)'
+      expected: [{"cached": 0, "fresh": 4}, {"cached": 1, "fresh": 2}, {"cached": 0, "fresh": 1}, {"cached": 3, "fresh": 1}]
     - name: "cacheReport returns an empty list for no requests"
       expr: 'cacheReport([], 1)'
       expected: []

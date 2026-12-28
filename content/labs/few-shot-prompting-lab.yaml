@@ -97,9 +97,9 @@ sandbox:
     - name: "similarity ignores case and punctuation and counts distinct words"
       expr: 'similarity("Battery died quickly!", "the battery died")'
       expected: 0.5
-    - name: "similarity of texts with no shared words is zero"
-      expr: 'similarity("great sound", "phone charger")'
-      expected: 0
+    - name: "similarity counts each distinct word once"
+      expr: 'similarity("go go go", "go stop")'
+      expected: 0.5
     - name: "similarity of two empty texts is zero"
       expr: 'similarity("", "...")'
       expected: 0

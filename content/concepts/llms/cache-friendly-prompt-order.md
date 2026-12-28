@@ -8,7 +8,7 @@ lab: prompt-assembly-lab
 sources:
   - {title: "Claude docs: Prompt caching (structuring your prompt)", url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"}
   - {title: "OpenAI docs: Prompt caching (how to optimize)", url: "https://developers.openai.com/api/docs/guides/prompt-caching"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-cache-friendly-prompt-order-1
     type: ordering

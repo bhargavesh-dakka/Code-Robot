@@ -96,7 +96,7 @@ sandbox:
     }
   tests:
     - name: "buildGraph links entities in both directions with sorted neighbours"
-      expr: 'buildGraph([["Ada", "works_at", "Acme"], ["Acme", "acquired", "Birch"]])'
+      expr: 'buildGraph([["Acme", "acquired", "Birch"], ["Ada", "works_at", "Acme"]])'
       expected: {"Ada": ["Acme"], "Acme": ["Ada", "Birch"], "Birch": ["Acme"]}
     - name: "buildGraph lists a repeated link only once"
       expr: 'buildGraph([["A", "r", "B"], ["B", "r2", "A"], ["A", "r", "B"]])'
@@ -107,9 +107,9 @@ sandbox:
     - name: "neighborsWithin one hop returns the direct neighbours"
       expr: 'neighborsWithin(buildGraph([["Ada", "works_at", "Acme"], ["Acme", "acquired", "Birch"], ["Birch", "located_in", "Pune"], ["Grace", "works_at", "Zenith"], ["Zenith", "partners_with", "Orbit"]]), "Acme", 1)'
       expected: ["Ada", "Birch"]
-    - name: "neighborsWithin reaches one more entity with each extra hop"
-      expr: '[2, 3].map((k) => neighborsWithin(buildGraph([["Ada", "works_at", "Acme"], ["Acme", "acquired", "Birch"], ["Birch", "located_in", "Pune"], ["Grace", "works_at", "Zenith"], ["Zenith", "partners_with", "Orbit"]]), "Ada", k))'
-      expected: [["Acme", "Birch"], ["Acme", "Birch", "Pune"]]
+    - name: "neighborsWithin expands hop by hop and returns a sorted list"
+      expr: '[["Ada", 2], ["Ada", 3], ["Birch", 2]].map((pair) => neighborsWithin(buildGraph([["Ada", "works_at", "Acme"], ["Acme", "acquired", "Birch"], ["Birch", "located_in", "Pune"], ["Grace", "works_at", "Zenith"], ["Zenith", "partners_with", "Orbit"]]), pair[0], pair[1]))'
+      expected: [["Acme", "Birch"], ["Acme", "Birch", "Pune"], ["Acme", "Ada", "Pune"]]
     - name: "neighborsWithin handles a cycle without repeating or returning the start"
       expr: 'neighborsWithin(buildGraph([["A", "r", "B"], ["B", "r", "C"], ["C", "r", "A"]]), "A", 5)'
       expected: ["B", "C"]

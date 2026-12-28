@@ -9,7 +9,7 @@ sources:
   - {title: "Claude docs: Context windows", url: "https://platform.claude.com/docs/en/build-with-claude/context-windows"}
   - {title: "Gemini API docs: Long context", url: "https://ai.google.dev/gemini-api/docs/long-context"}
   - {title: "OpenAI docs: Prompt engineering (planning for the context window)", url: "https://developers.openai.com/api/docs/guides/prompt-engineering"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-context-windows-1
     type: multiple_choice

@@ -9,7 +9,7 @@ sources:
   - {title: "Claude docs: Citations", url: "https://platform.claude.com/docs/en/build-with-claude/citations"}
   - {title: "OpenAI docs: Structured model outputs", url: "https://developers.openai.com/api/docs/guides/structured-outputs"}
   - {title: "Claude docs: Reduce hallucinations", url: "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-grounding-with-ids-1
     type: multiple_choice

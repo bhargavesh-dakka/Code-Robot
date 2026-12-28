@@ -9,7 +9,7 @@ sources:
   - {title: "Hugging Face Transformers: How caching works", url: "https://huggingface.co/docs/transformers/cache_explanation"}
   - {title: "Hugging Face Transformers: Cache strategies", url: "https://huggingface.co/docs/transformers/kv_cache"}
   - {title: "OpenAI docs: Prompt caching (what is the prompt cache)", url: "https://developers.openai.com/api/docs/guides/prompt-caching"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-kv-cache-1
     type: multiple_choice
@@ -60,7 +60,7 @@ The price is **memory**. The stored keys and values must stay available for the 
 
 ## When to use it
 
-You almost never turn it on yourself. Libraries enable it by default for text generation (in Hugging Face Transformers it is controlled by `use_cache`). You care about it when you:
+You rarely turn it on yourself. Text-generation libraries commonly enable it by default (in Hugging Face Transformers the default cache grows as tokens are added, and `use_cache=False` switches caching off in `generate()`). You care about it when you:
 
 - **size hardware**: cache memory grows with context length and with the number of requests served at once;
 - **explain cost of long contexts**: every extra token in the context adds cache memory, on top of the compute it needs;

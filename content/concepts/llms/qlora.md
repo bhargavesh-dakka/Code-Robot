@@ -9,7 +9,7 @@ sources:
   - {title: "Dettmers et al., QLoRA: Efficient Finetuning of Quantized LLMs", url: "https://arxiv.org/abs/2305.14314"}
   - {title: "Hugging Face Transformers: bitsandbytes", url: "https://huggingface.co/docs/transformers/main/en/quantization/bitsandbytes"}
   - {title: "Hugging Face PEFT: LoRA conceptual guide (LoftQ initialization)", url: "https://huggingface.co/docs/peft/main/en/conceptual_guides/lora"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-qlora-1
     type: multiple_choice
@@ -49,7 +49,7 @@ The name comes from the paper "QLoRA: Efficient Finetuning of Quantized LLMs" by
 
 ## Why it matters
 
-With LoRA alone, the base model still has to sit in memory at 16 bits. The QLoRA paper says regular 16-bit fine-tuning of a 65-billion-parameter model needs more than 780 GB of GPU memory. The authors report that QLoRA brings the average requirement to under 48 GB without degrading predictive performance compared with a 16-bit fully fine-tuned baseline in their experiments. That made fine-tuning the largest open models possible on a single GPU.
+With LoRA alone, the base model still has to sit in memory at 16 bits. The QLoRA paper says regular 16-bit fine-tuning of a 65-billion-parameter model needs more than 780 GB of GPU memory. The authors report that QLoRA brings the average requirement to under 48 GB without degrading predictive performance compared with a 16-bit fully fine-tuned baseline in their experiments. That made fine-tuning even the largest openly available models of the time possible on a single GPU.
 
 Treat those figures as results of the paper's setup, not a promise for every model and task.
 
@@ -101,7 +101,7 @@ That is only the weights. The paper's own 7B measurement is 5,048 MB for the 4-b
 ## Common mistakes
 
 - **Expecting training to be free.** The paper notes that most fine-tuning memory goes to activation gradients, not the LoRA parameters. QLoRA shrinks the stored base, not the work of training.
-- **Assuming 4-bit is always faster.** Dequantizing adds work, and Hugging Face notes weight-only methods do not always run faster.
+- **Assuming 4-bit is always faster.** Each quantized tensor is dequantized before the multiplication, which is extra work. 4-bit storage is mainly a memory saving, not a guaranteed speed-up, so measure.
 - **Trusting leaderboards.** The authors report that current chatbot benchmarks are not trustworthy for judging chatbot quality. Test on your own task.
 - **Training the quantized weights.** Only the extra adapter parameters are trained.
 - **Neglecting data.** The authors found that data quality mattered far more than dataset size.

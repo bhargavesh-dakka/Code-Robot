@@ -10,7 +10,7 @@ sources:
   - {title: "Hugging Face Transformers: Quantization concepts", url: "https://huggingface.co/docs/transformers/main/en/quantization/concept_guide"}
   - {title: "Hugging Face Transformers: bitsandbytes", url: "https://huggingface.co/docs/transformers/main/en/quantization/bitsandbytes"}
   - {title: "Dettmers et al., QLoRA (block-wise quantization background)", url: "https://arxiv.org/abs/2305.14314"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-quantization-1
     type: multiple_choice

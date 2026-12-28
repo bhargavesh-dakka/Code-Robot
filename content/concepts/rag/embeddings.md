@@ -10,7 +10,7 @@ sources:
   - {title: "Sentence Transformers docs: Semantic Search", url: "https://sbert.net/examples/sentence_transformer/applications/semantic-search/README.html"}
   - {title: "Qdrant docs: Overview", url: "https://qdrant.tech/documentation/overview/"}
   - {title: "Qdrant: What Is a Vector Database?", url: "https://qdrant.tech/articles/what-is-a-vector-database/"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-embeddings-1
     type: multiple_choice
@@ -85,7 +85,7 @@ The result of step 3 is only a ranking. OpenAI points out that neither a similar
 | Variant | What differs | Trade-off |
 |---|---|---|
 | Dense text embeddings | Every dimension holds a number. | Capture meaning; may blur exact terms. |
-| Sparse or learned-term vectors | Mostly zeros, with weights on particular terms (Qdrant mentions SPLADE++ and miniCOIL). | Better at precise terms; less able to match synonyms on their own. |
+| Sparse or learned-term vectors | Mostly zeros, with weights on particular terms (Qdrant mentions SPLADE++ and miniCOIL). | Better at precise terms; plain keyword-style weights may match synonyms less well. |
 | Symmetric vs asymmetric models | Symmetric: query and document are alike in length and content. Asymmetric: a short query against a longer passage. | Sentence Transformers says it is critical to choose the model that fits your task. |
 | Other media | Image or audio embeddings. | The same search idea, but a model trained for that data. |
 

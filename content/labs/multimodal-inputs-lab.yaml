@@ -94,12 +94,12 @@ sandbox:
     - name: "buildUserMessage with no images holds only the text part"
       expr: 'buildUserMessage([], "Hello")'
       expected: {"role": "user", "content": [{"type": "text", "text": "Hello"}]}
-    - name: "validateMessage accepts a well-formed message"
-      expr: 'validateMessage(buildUserMessage([{ kind: "file_id", value: "file_1" }], "Describe it"), 2)'
-      expected: []
-    - name: "validateMessage reports empty content"
-      expr: 'validateMessage({ role: "user", content: [] }, 2)'
-      expected: ["content is empty"]
+    - name: "validateMessage accepts well-formed messages, including exactly maxImages images"
+      expr: '[validateMessage(buildUserMessage([{ kind: "file_id", value: "file_1" }], "Describe it"), 2), validateMessage(buildUserMessage([{ kind: "url", value: "a" }, { kind: "base64", value: "b" }], "Compare"), 2)]'
+      expected: [[], []]
+    - name: "validateMessage reports missing, non-array or empty content"
+      expr: '[validateMessage({ role: "user", content: [] }, 2), validateMessage({ role: "user" }, 2), validateMessage({ role: "user", content: "hi" }, 2)]'
+      expected: [["content is empty"], ["content is empty"], ["content is empty"]]
     - name: "validateMessage reports a blank text part by index"
       expr: 'validateMessage({ role: "user", content: [{ type: "image", source: { kind: "url", value: "a" } }, { type: "text", text: "   " }] }, 2)'
       expected: ["part 1: text is empty"]

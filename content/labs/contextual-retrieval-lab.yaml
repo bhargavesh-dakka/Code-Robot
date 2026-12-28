@@ -80,9 +80,9 @@ sandbox:
     - name: "tokenize returns an empty list for empty text"
       expr: 'tokenize("")'
       expected: []
-    - name: "contextualize prepends the context to the chunk text"
-      expr: 'contextualize([{id: "a1", text: "Revenue grew."}], {a1: "From Acme."})'
-      expected: [{"id": "a1", "text": "From Acme. Revenue grew."}]
+    - name: "contextualize prepends the context and leaves the input chunks unchanged"
+      expr: '(() => { const input = [{id: "a1", text: "Revenue grew."}]; const output = contextualize(input, {a1: "From Acme."}); return [output, input]; })()'
+      expected: [[{"id": "a1", "text": "From Acme. Revenue grew."}], [{"id": "a1", "text": "Revenue grew."}]]
     - name: "contextualize leaves chunks without a context unchanged"
       expr: 'contextualize([{id: "a1", text: "Hello."}, {id: "toString", text: "No context here."}], {a1: "From Acme."})'
       expected: [{"id": "a1", "text": "From Acme. Hello."}, {"id": "toString", "text": "No context here."}]

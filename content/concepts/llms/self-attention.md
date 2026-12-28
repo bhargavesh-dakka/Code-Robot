@@ -10,7 +10,7 @@ sources:
   - {title: "Vaswani et al.: Attention Is All You Need (HTML version, sections 3.2 and 4)", url: "https://arxiv.org/html/1706.03762v7"}
   - {title: "Hugging Face LLM Course: How do Transformers work?", url: "https://huggingface.co/learn/llm-course/chapter1/4"}
   - {title: "Hugging Face LLM Course: Transformer Architectures", url: "https://huggingface.co/learn/llm-course/chapter1/6"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-self-attention-1
     type: fill_blank

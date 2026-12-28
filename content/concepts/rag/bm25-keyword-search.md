@@ -6,8 +6,8 @@ prerequisites: [chunking-strategies]
 difficulty: intermediate
 lab: bm25-keyword-search-lab
 sources:
-  - {title: "Apache Lucene: BM25Similarity (API docs)", url: "https://lucene.apache.org/core/10_0_0/core/org/apache/lucene/search/similarities/BM25Similarity.html"}
   - {title: "Apache Lucene: BM25Similarity.java (source)", url: "https://raw.githubusercontent.com/apache/lucene/main/lucene/core/src/java/org/apache/lucene/search/similarities/BM25Similarity.java"}
+  - {title: "Qdrant docs: Overview", url: "https://qdrant.tech/documentation/overview/"}
   - {title: "Elasticsearch docs: similarity", url: "https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/similarity"}
   - {title: "Elasticsearch docs: Standard analyzer", url: "https://www.elastic.co/docs/reference/text-analysis/analysis-standard-analyzer"}
   - {title: "Sentence Transformers docs: Retrieve & Re-Rank", url: "https://sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html"}

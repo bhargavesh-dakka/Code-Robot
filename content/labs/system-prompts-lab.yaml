@@ -32,7 +32,7 @@ sandbox:
 
     // Step 2. Return the value for `key` from the layer with the highest authority
     // that sets it. If two layers with the SAME authority both set it, the later
-    // layer in the array wins (a rule of this toy, not of any real model).
+    // layer in the array wins (a simplification made for this toy).
     // Return null when no layer sets the key.
     function resolveSetting(layers, key) {
       // TODO
@@ -111,9 +111,9 @@ sandbox:
     - name: "resolveSetting uses a lower layer when the higher ones do not set the key"
       expr: 'resolveSetting([{source: "developer", settings: {tone: "formal"}}, {source: "user", settings: {language: "French"}}], "language")'
       expected: "French"
-    - name: "resolveSetting lets the platform beat the developer"
-      expr: 'resolveSetting([{source: "platform", settings: {safe: true}}, {source: "developer", settings: {safe: false}}], "safe")'
-      expected: true
+    - name: "resolveSetting lets the platform beat the developer, even when its value is false"
+      expr: 'resolveSetting([{source: "platform", settings: {safe: false}}, {source: "developer", settings: {safe: true}}], "safe")'
+      expected: false
     - name: "resolveSetting returns null when no layer sets the key"
       expr: 'resolveSetting([{source: "user", settings: {tone: "casual"}}], "language")'
       expected: null
@@ -152,5 +152,5 @@ sandbox:
         result    language: English (developer beats user), tone: formal (later user layer wins)
         ```
 
-        **Simplifications.** The numeric ranks and the "later wins on a tie" rule are this toy's own choices; the Model Spec describes levels of authority, not a number table. Real models also treat some instructions as defaults a user may adjust, and a system prompt is guidance the model weighs, not a guarantee, so you still test it on awkward inputs.
+        **Simplifications.** The numeric ranks are this toy's own choice; the Model Spec describes levels of authority, not a number table. The Spec does say a later instruction at the same level can supersede an earlier one, but applying that as "the later layer replaces the earlier one for the same key" is a deliberate simplification here. Real models also treat some instructions as defaults a user may adjust, and a system prompt is guidance the model weighs, not a guarantee, so you still test it on awkward inputs.
 steps: []

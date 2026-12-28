@@ -10,7 +10,7 @@ sources:
   - {title: "Hugging Face Transformers: Generation strategies", url: "https://huggingface.co/docs/transformers/generation_strategies"}
   - {title: "Google Cloud docs: Content generation parameters (Gemini)", url: "https://docs.cloud.google.com/gemini/platform/models/capabilities/content-generation-parameters"}
   - {title: "Hinton, Vinyals, Dean: Distilling the Knowledge in a Neural Network (section 2, softmax temperature)", url: "https://ar5iv.labs.arxiv.org/html/1503.02531"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-temperature-and-top-p-1
     type: multiple_choice

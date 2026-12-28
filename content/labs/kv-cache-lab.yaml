@@ -84,12 +84,15 @@ sandbox:
     - name: "totalComputations without a cache grows much faster on longer runs"
       expr: '[totalComputations(1000, 200, false), totalComputations(1000, 200, true)]'
       expected: [219900, 1199]
+    - name: "stepCosts handles a one-token prompt with and without a cache"
+      expr: '[stepCosts(1, 4, false), stepCosts(1, 4, true)]'
+      expected: [[1, 2, 3, 4], [1, 1, 1, 1]]
     - name: "cacheBytes counts keys and values for every layer, head and dimension"
       expr: 'cacheBytes(1000, 32, 8, 128, 2)'
       expected: 131072000
-    - name: "cacheBytes is zero for an empty sequence"
-      expr: 'cacheBytes(0, 32, 8, 128, 2)'
-      expected: 0
+    - name: "cacheBytes scales with every size, including bytes per number, and is zero for an empty sequence"
+      expr: '[cacheBytes(10, 2, 3, 4, 4), cacheBytes(1, 1, 1, 1, 1), cacheBytes(0, 32, 8, 128, 2)]'
+      expected: [1920, 2, 0]
   hints:
     - "Look at the pattern in the example: without a cache the costs are `promptLen`, `promptLen + 1`, `promptLen + 2`, and so on. With a cache only the first step is big, then every step costs 1."
     - "In `stepCosts`, loop `step` from 0 to `newTokens - 1`. Step 0 is always `promptLen`. For later steps, the cost depends on `useCache`."

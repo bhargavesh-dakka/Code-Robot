@@ -11,7 +11,7 @@ sources:
   - {title: "Microsoft GraphRAG docs: Welcome", url: "https://microsoft.github.io/graphrag/"}
   - {title: "Microsoft GraphRAG docs: Query engine overview", url: "https://microsoft.github.io/graphrag/query/overview/"}
   - {title: "Microsoft GraphRAG docs: Local search", url: "https://microsoft.github.io/graphrag/query/local_search/"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-graphrag-1
     type: multiple_choice
@@ -118,4 +118,4 @@ This is a teaching simplification. Real GraphRAG has a language model extract th
 - GraphRAG builds a language-model-extracted knowledge graph, clusters it into communities, and summarizes each community.
 - Global search answers whole-corpus questions from community summaries; local search starts at entities and fans out to neighbours.
 - It pays off for corpus-wide or multi-hop questions, and costs more to index than plain chunk retrieval.
-- For simple lookups, plain RAG with hybrid search and reranking is usually enough.
+- For simple lookups, plain RAG with hybrid search and reranking is often enough.

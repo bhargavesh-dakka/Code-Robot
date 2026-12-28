@@ -77,7 +77,7 @@ Treat "free" as one input to model selection, not the goal. Choose by task fit f
 2. **Retry with backoff.** After a failure, wait, and wait longer after each further failure. This is **exponential backoff**. Cap the wait and limit the number of retries. Amazon's engineering write-up explains why: retries are "selfish", since they spend the server's capacity to improve your odds, and when a service is overloaded, aggressive retries can make things worse.
 3. **Add jitter.** A small random extra delay stops many clients from retrying at exactly the same moment. OpenAI's docs also advise adding a small random delay when no retry delay is given.
 4. **Obey the server.** Providers may send headers such as `Retry-After` (how long to wait) or `x-should-retry`. OpenAI documents both: follow the delay, and stop if told not to retry.
-5. **Retry only what can succeed.** A 429 or a server error may work later. A request rejected for being malformed will fail the same way every time.
+5. **Retry only what can succeed.** A 429 or a server error may work later. A request rejected for being malformed will fail the same way every time. Even a 429 is not always temporary: OpenAI says to check the error code, because some 429s are billing or quota errors that waiting will not fix.
 
 **Data terms.** As one example, a provider's terms say that content sent through its unpaid quota can be used to improve its products and may be read by human reviewers, and they tell you not to submit sensitive, confidential or personal information. Its paid terms say prompts are not used to improve products. Which rules apply can even depend on your region. Terms are provider-specific, so read yours.
 

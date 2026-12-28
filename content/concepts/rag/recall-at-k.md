@@ -9,7 +9,7 @@ sources:
   - {title: "Wikipedia: Evaluation measures (information retrieval)", url: "https://en.wikipedia.org/wiki/Evaluation_measures_(information_retrieval)"}
   - {title: "Anthropic: Contextual Retrieval (reports 1 minus recall@20)", url: "https://www.anthropic.com/research/contextual-retrieval"}
   - {title: "pgvector README (exact versus approximate search and recall)", url: "https://github.com/pgvector/pgvector"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-recall-at-k-1
     type: multiple_choice

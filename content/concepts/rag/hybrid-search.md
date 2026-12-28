@@ -85,7 +85,7 @@ score(d) = sum over result lists that contain d of  1 / (k + rank of d in that l
 - Every list carries equal weight, and Elasticsearch needs at least two lists.
 - Elasticsearch also has a `rank_window_size`, the size of each result list; documents outside a list's window earn nothing from it.
 
-The original paper reports that RRF consistently beat the alternative fusion methods it tried (Condorcet Fuse and CombMNZ) and usually the best single system it combined. It found `k = 60` near-optimal in its pilot experiments but also that the choice was not critical.
+The original paper (which fused many classic retrieval systems, not BM25 plus embeddings) reports that RRF beat Condorcet Fuse in all its TREC comparisons, beat CombMNZ in most but not all of them, and usually beat the best single system it combined. It found `k = 60` near-optimal in its pilot experiments but also that the choice was not critical.
 
 ## Types and variants
 

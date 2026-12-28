@@ -9,7 +9,7 @@ sources:
   - {title: "Hu et al., LoRA: Low-Rank Adaptation of Large Language Models", url: "https://arxiv.org/abs/2106.09685"}
   - {title: "Hugging Face PEFT: LoRA conceptual guide", url: "https://huggingface.co/docs/peft/main/en/conceptual_guides/lora"}
   - {title: "Dettmers et al., QLoRA (memory discussion)", url: "https://arxiv.org/abs/2305.14314"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-fine-tuning-with-lora-1
     type: multiple_choice
@@ -114,7 +114,7 @@ At `r = 8` that is 256 times fewer values for this matrix. A tiny merge by hand:
 ## Common mistakes
 
 - **Thinking LoRA shrinks the model you load.** The frozen base still has to sit in memory. The QLoRA paper notes that most fine-tuning memory goes to activation gradients, not to the LoRA parameters, so shrinking the adapter further saves little.
-- **Assuming a higher rank is always better.** The LoRA paper found, for its 175B model, that a rank of one or two could be enough. Rank is a setting to tune, not to maximise.
+- **Assuming a higher rank is always better.** On two benchmarks with the 175B GPT-3 model, the LoRA paper found that a rank as small as one was enough when adapting two attention matrices, though the authors do not expect a small rank to work for every task. Rank is a setting to tune, not to maximise.
 - **Forgetting the adapter belongs to one base model.** `A` and `B` only make sense on the exact `W₀` they were trained against.
 - **Blaming the method for bad data.** LoRA changes how you train, not what you train on.
 

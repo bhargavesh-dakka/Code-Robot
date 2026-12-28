@@ -10,7 +10,7 @@ sources:
   - {title: "OpenAI docs: Pricing", url: "https://developers.openai.com/api/docs/pricing"}
   - {title: "Claude docs: Thinking pricing", url: "https://platform.claude.com/docs/en/build-with-claude/thinking/pricing"}
   - {title: "OpenAI docs: Prompt caching", url: "https://developers.openai.com/api/docs/guides/prompt-caching"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-token-pricing-1
     type: multiple_choice
@@ -79,7 +79,7 @@ cost = input_tokens  x input_rate  / 1,000,000
      + output_tokens x output_rate / 1,000,000
 ```
 
-In the pricing tables we read from both Claude and OpenAI, every listed model charged more for output tokens than for input tokens, so a long answer can cost more than a long prompt. Exact rates differ by model and change over time, so read the provider's current pricing page.
+For the text models in the pricing tables we read from both Claude and OpenAI, output tokens cost more per token than input tokens, so a long answer can cost more than a long prompt. Exact rates differ by model and change over time, so read the provider's current pricing page.
 
 What counts as **input** is everything sent, not just the latest message: system prompt, tool definitions, retrieved documents and the conversation history. A chat resends history each turn, so each turn's input is larger than the last.
 
@@ -95,7 +95,7 @@ Besides plain input and output, pricing pages show other lines:
 | Thinking or reasoning tokens | Claude's docs say thinking has no separate price: those tokens are billed as output, even if the response does not show them. Thinking blocks kept in later turns count as input |
 | Long-prompt tiers | Some models use higher rates once a request passes a stated size; both vendors we read list this for some models |
 | Other modes | Batch processing and faster processing modes have their own rates |
-| Tokenizer differences | The same text can be a different number of tokens on different models. Claude's pricing page says newer Claude models produce about 30% more tokens for the same text than older ones |
+| Tokenizer differences | The same text can be a different number of tokens on different models. Claude's pricing page says its newer tokenizer (Claude 4.7 and later) produces about 30% more tokens for the same text than earlier models, with the exact increase depending on the content |
 
 ## Worked example
 

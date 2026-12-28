@@ -8,7 +8,7 @@ lab: agentic-rag-lab
 sources:
   - {title: "LangChain docs: Retrieval (2-step, agentic and hybrid RAG)", url: "https://docs.langchain.com/oss/python/deepagents/retrieval"}
   - {title: "LangChain docs: Improve retrieval quality", url: "https://docs.langchain.com/oss/python/langchain/retrieval-optimization.md"}
-last_verified: 2026-12-27
+last_verified: 2026-12-28
 questions:
   - id: q-agentic-rag-1
     type: multiple_choice
@@ -88,9 +88,9 @@ LangChain's docs compare three architectures:
 |---|---|---|---|
 | 2-step RAG | The pipeline: always retrieve, then generate | High | Fast, predictable |
 | Agentic RAG | The agent decides when and how to retrieve | Lower | Variable |
-| Hybrid | A fixed flow with checkpoints: query enhancement, retrieval validation, answer validation, with retries | Medium | Variable |
+| Hybrid | A pipeline with validation checkpoints: query enhancement, retrieval validation, answer validation, with retries | Medium | Variable |
 
-The hybrid pattern is a middle path. It keeps a fixed skeleton, but can refine the query and retrieve again if the results are not relevant or sufficient, and can regenerate the answer if a check fails.
+The hybrid pattern is a middle path. It keeps more structure than a free-running agent, but can refine the query and retrieve again if the results are not relevant or sufficient, and can regenerate the answer if a check fails.
 
 ## Worked example
 
