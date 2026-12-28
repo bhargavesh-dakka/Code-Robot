@@ -1,0 +1,118 @@
+id: cosine-similarity-lab
+title: "Rank by cosine similarity"
+concept_id: cosine-similarity
+intro_md: |
+  Cosine similarity is the most common score for comparing two embeddings. You will implement it from its definition, deal with the awkward zero-vector case, and use it to rank candidate chunks.
+  The sandbox on the right runs your JavaScript in your browser only. The vectors are **toy 2-number vectors** chosen so you can check the answers by eye; they are not real embeddings.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`norm`**, **`cosineSimilarity`** and **`rankBySimilarity`**.
+    Press **Check answer** to run the tests; press **Run** to experiment with `console.log`.
+  starter_code: |
+    // Cosine similarity on toy vectors (not real embeddings).
+
+    // Step 1. The length (L2 norm) of a vector: square root of the sum of squares.
+    // norm([3, 4]) -> 5
+    function norm(v) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. cosine similarity = dot(a, b) / (norm(a) * norm(b)).
+    // A zero vector has no direction, so the division is undefined.
+    // In this lab, return 0 whenever either vector has length 0.
+    function cosineSimilarity(a, b) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. `items` is a list of {id, vector}. Return the ids ordered from most
+    // to least similar to `query`. Items with equal scores keep their original order.
+    function rankBySimilarity(query, items) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    console.log(cosineSimilarity([1, 2, 2], [2, 1, 2]));
+  solution_code: |
+    function norm(v) {
+      return Math.sqrt(v.reduce((sum, x) => sum + x * x, 0));
+    }
+
+    function cosineSimilarity(a, b) {
+      const lengthA = norm(a);
+      const lengthB = norm(b);
+      if (lengthA === 0 || lengthB === 0) return 0;
+      let dot = 0;
+      for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
+      return dot / (lengthA * lengthB);
+    }
+
+    function rankBySimilarity(query, items) {
+      return items
+        .map((item, index) => ({ id: item.id, index, score: cosineSimilarity(query, item.vector) }))
+        .sort((x, y) => y.score - x.score || x.index - y.index)
+        .map((entry) => entry.id);
+    }
+  tests:
+    - name: "norm is the square root of the sum of squares"
+      expr: 'norm([3, 4])'
+      expected: 5
+    - name: "cosineSimilarity of the lesson example is 8/9"
+      expr: 'cosineSimilarity([1, 2, 2], [2, 1, 2])'
+      expected: 0.8888888888888888
+    - name: "cosineSimilarity ignores length: a doubled vector scores 1"
+      expr: 'cosineSimilarity([1, 2, 3], [2, 4, 6])'
+      expected: 1
+    - name: "cosineSimilarity of perpendicular vectors is 0"
+      expr: 'cosineSimilarity([1, 0], [0, 1])'
+      expected: 0
+    - name: "cosineSimilarity of opposite vectors is -1"
+      expr: 'cosineSimilarity([1, 2], [-1, -2])'
+      expected: -1
+    - name: "cosineSimilarity with a zero vector is 0, not NaN"
+      expr: 'cosineSimilarity([0, 0], [1, 2])'
+      expected: 0
+    - name: "rankBySimilarity orders from most to least similar"
+      expr: 'rankBySimilarity([2, 1], [{id: "a", vector: [1, 0]}, {id: "b", vector: [1, 1]}, {id: "c", vector: [0, 1]}, {id: "d", vector: [-1, 0]}, {id: "z", vector: [0, 0]}])'
+      expected: ["b", "a", "c", "z", "d"]
+    - name: "rankBySimilarity keeps the original order for equal scores"
+      expr: 'rankBySimilarity([1, 0], [{id: "x", vector: [2, 0]}, {id: "y", vector: [1, 0]}])'
+      expected: ["x", "y"]
+    - name: "rankBySimilarity returns an empty list for no items"
+      expr: 'rankBySimilarity([1, 0], [])'
+      expected: []
+  hints:
+    - "Cosine similarity is the dot product divided by the product of the two lengths. You need three ingredients: the dot product, `norm(a)` and `norm(b)`."
+    - "Check for a zero length first and return 0 straight away. Otherwise you divide by 0 and get `NaN`, which poisons any sort."
+    - "For `rankBySimilarity`, build a list of `{id, index, score}` with `map`, sort it, then map back to ids. `Array.prototype.sort` accepts a comparison function that returns a negative, zero or positive number."
+    - "Comparator: `(x, y) => y.score - x.score || x.index - y.index`. The first part puts higher scores first; when scores are equal it falls back to the original position, which keeps ties in their original order."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Retrieval systems score how related a query is to each stored chunk. **Cosine similarity** does this by comparing the *direction* of two embedding vectors and ignoring their length.
+        You will implement the formula, make it safe for a zero vector, and use it to rank candidates, which is exactly what a vector search does before it keeps the top K.
+    - title: "Background: the formula"
+      body_md: |
+        ```text
+        cosine(a, b) = dot(a, b) / (norm(a) * norm(b))
+        ```
+
+        - **dot(a, b)** multiplies matching positions and adds them up.
+        - **norm(a)** is the vector's length: the square root of the sum of its squared numbers.
+        - The result lies between **-1** (opposite directions) and **1** (same direction); **0** means perpendicular.
+
+        scikit-learn's documentation defines it the same way: the dot product after each vector has been scaled to unit length.
+        Check the lesson example by hand: for `[1, 2, 2]` and `[2, 1, 2]` the dot product is 8 and both lengths are 3, so the result is 8/9.
+    - title: "Approach"
+      body_md: |
+        1. **`norm`**: one `reduce` over squares, then `Math.sqrt`.
+        2. **`cosineSimilarity`**: compute both norms. If either is 0, return 0. This is a choice made for this lab, because mathematically the value is undefined for a zero vector; real libraries may handle it differently, so check yours.
+        3. **`rankBySimilarity`**: score every item, then sort by score from high to low. Remember the original position so equal scores stay in their original order.
+
+        Note how the tests expect the zero vector `z` to land between the positive scores and the negative one: its score of 0 is real in this lab, not an error.
+        Floating-point arithmetic can leave tiny errors (for example `-0.9999999999999998`); the checker allows for noise of about 1e-9.
+
+steps: []

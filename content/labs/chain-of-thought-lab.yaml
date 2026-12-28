@@ -1,0 +1,132 @@
+id: chain-of-thought-lab
+title: "Check a reasoning transcript"
+concept_id: chain-of-thought
+intro_md: |
+  A chain of thought is only useful if your program can find the final answer and you can tell whether the steps hold up. You will write three small helpers that extract the answer from a reasoning transcript and check its arithmetic lines.
+  The transcripts are **hand-written examples**; no model is called. Write your JavaScript in the sandbox on the right; it runs only in your browser.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`extractAnswer`**, **`checkStep`** and **`findBadSteps`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // A reasoning transcript is plain text, one step per line, ending with a line such as
+    //   "The answer is 8"
+
+    // Step 1. Return the final answer as a trimmed string, or null if there is none.
+    // - Look for the text after "the answer is" (ignore upper/lower case).
+    // - An optional colon after "is" is allowed: "The answer is: 12".
+    // - If the marker appears several times, use the LAST one.
+    // - Remove a trailing period and surrounding spaces. "THE ANSWER IS 7. " -> "7"
+    function extractAnswer(transcript) {
+      // TODO
+      return null;
+    }
+
+    // Step 2. Check ONE line that contains an equation of the form  a op b = c
+    // where op is one of + - * /  and the numbers may be negative or have decimals.
+    // - Return true if the equation is correct, false if it is wrong.
+    // - Return null if the line has no such equation (it is just prose).
+    // - Allow tiny floating-point noise: 0.1 + 0.2 = 0.3 counts as correct.
+    function checkStep(line) {
+      // TODO
+      return null;
+    }
+
+    // Step 3. Return the 1-based line numbers of every line whose checkStep result is false.
+    // Lines that are not equations (null) are skipped, not reported.
+    function findBadSteps(transcript) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const transcript = "4 * 3 = 13\n20 - 13 = 7\nThe answer is 7";
+    console.log(extractAnswer(transcript), findBadSteps(transcript));
+  solution_code: |
+    function extractAnswer(transcript) {
+      const matches = [...transcript.matchAll(/the answer is\s*:?\s*([^\r\n]*)/gi)];
+      if (matches.length === 0) return null;
+      const answer = matches[matches.length - 1][1].trim().replace(/\.+$/, "").trim();
+      return answer === "" ? null : answer;
+    }
+
+    const STEP = /(-?\d+(?:\.\d+)?)\s*([+\-*\/])\s*(-?\d+(?:\.\d+)?)\s*=\s*(-?\d+(?:\.\d+)?)/;
+
+    function checkStep(line) {
+      const match = line.match(STEP);
+      if (!match) return null;
+      const a = parseFloat(match[1]);
+      const b = parseFloat(match[3]);
+      const c = parseFloat(match[4]);
+      let result;
+      if (match[2] === "+") result = a + b;
+      else if (match[2] === "-") result = a - b;
+      else if (match[2] === "*") result = a * b;
+      else result = a / b;
+      return Math.abs(result - c) < 1e-9;
+    }
+
+    function findBadSteps(transcript) {
+      const bad = [];
+      transcript.split(/\r?\n/).forEach((line, index) => {
+        if (checkStep(line) === false) bad.push(index + 1);
+      });
+      return bad;
+    }
+  tests:
+    - name: "extractAnswer reads the value after the answer marker"
+      expr: 'extractAnswer("4 * 3 = 12\n20 - 12 = 8\nThe answer is 8")'
+      expected: "8"
+    - name: "extractAnswer ignores case and strips the trailing period"
+      expr: 'extractAnswer("THEREFORE, THE ANSWER IS 7. ")'
+      expected: "7"
+    - name: "extractAnswer uses the last marker when there are several"
+      expr: 'extractAnswer("The answer is: 5\nWait, check again: 2 + 2 = 4\nThe answer is: 4")'
+      expected: "4"
+    - name: "extractAnswer returns null when there is no marker"
+      expr: 'extractAnswer("I think it is around 8")'
+      expected: null
+    - name: "checkStep accepts a correct equation inside a longer line"
+      expr: 'checkStep("Step 1: 4 * 3 = 12")'
+      expected: true
+    - name: "checkStep rejects a wrong equation"
+      expr: 'checkStep("20 - 12 = 9")'
+      expected: false
+    - name: "checkStep returns null for a line without an equation"
+      expr: 'checkStep("Let us add the prices first")'
+      expected: null
+    - name: "checkStep handles decimals and floating-point noise"
+      expr: '[checkStep("0.1 + 0.2 = 0.3"), checkStep("10 / 4 = 2.5"), checkStep("5 / 0 = 1")]'
+      expected: [true, true, false]
+    - name: "findBadSteps reports the line numbers of wrong equations only"
+      expr: 'findBadSteps("Step 1: 4 * 3 = 13\nLet us check the change.\n20 - 13 = 7\n7 + 1 = 9")'
+      expected: [1, 4]
+  hints:
+    - "For `extractAnswer`, a regular expression such as `/the answer is\\s*:?\\s*([^\\r\\n]*)/gi` captures everything after the marker up to the end of the line. The `i` flag ignores case."
+    - "`[...text.matchAll(regex)]` gives every match (the regex needs the `g` flag). Take the last one, then `trim()` it and remove a trailing period with `.replace(/\\.+$/, \"\")`. Return `null` if there are no matches."
+    - "For `checkStep`, capture four groups: first number, operator, second number, result, e.g. `/(-?\\d+(?:\\.\\d+)?)\\s*([+\\-*\\/])\\s*(-?\\d+(?:\\.\\d+)?)\\s*=\\s*(-?\\d+(?:\\.\\d+)?)/`. If `line.match(...)` is `null`, return `null`. Convert the captures with `parseFloat`."
+    - "Compute the expected result with the operator, then compare with `Math.abs(result - c) < 1e-9` so floating-point noise does not matter. For `findBadSteps`, split on newlines, call `checkStep` on each line, and push `index + 1` when the result is exactly `false`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        The lesson says a chain of thought gives the model room to reason, but it also warns that **written reasoning does not guarantee correctness**. Two practical habits follow:
+
+        1. **Extract** the final answer from a predictable marker (`extractAnswer`).
+        2. **Verify** the steps you can check cheaply (`checkStep` and `findBadSteps`).
+
+        You will build both on hand-written transcripts, with no model involved.
+    - title: "Background: answer markers and step checks"
+      body_md: |
+        Zero-shot chain-of-thought work (Kojima et al.) runs in two stages: first the model writes its reasoning, then a second step uses an **answer trigger** such as "Therefore, the answer is" to get the final answer in a predictable place. Giving your own prompt a fixed marker does the same job and makes parsing easy.
+
+        Many reasoning lines are simple arithmetic like `4 * 3 = 12`. A program can recompute those exactly, which catches a bad step even when the final answer looks plausible.
+
+        **Simplifications:** this exercise looks for one equation `a op b = c` per line, supports only `+ - * /`, and ignores units and words. Real transcripts are messier, and many reasoning steps cannot be checked by simple arithmetic.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`extractAnswer`**: find every occurrence of the marker, keep the last one, and clean up the text after it (trim, remove a trailing period). No marker means `null`.
+        2. **`checkStep`**: use one regular expression with four capture groups. If it does not match, the line is prose, so return `null`. Otherwise convert to numbers, apply the operator and compare.
+        3. **Why a tolerance?** In JavaScript `0.1 + 0.2` is `0.30000000000000004`, so compare the difference to a tiny number instead of using `===`.
+        4. **`findBadSteps`**: split the transcript into lines and call `checkStep` on each. Report the 1-based number only when the result is exactly `false`; `null` (prose) must not be reported.
+steps: []

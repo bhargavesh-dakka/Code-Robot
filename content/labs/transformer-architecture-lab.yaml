@@ -1,0 +1,115 @@
+id: transformer-architecture-lab
+title: "Causal mask and layer shapes"
+concept_id: transformer-architecture
+intro_md: |
+  You will build two things a decoder-only Transformer relies on: the **causal mask** that stops a token from seeing the future, and the **head-size arithmetic** that keeps layer shapes consistent.
+  Everything runs as a small simulation over toy numbers in the **sandbox on the right**. It runs your JavaScript in your browser only, and nothing here is a real model.
+sandbox:
+  language: javascript
+  task_md: |
+    Write three small functions: **`causalMask`**, **`visibleCounts`** and **`headSize`**.
+    Press **Run** to see anything you `console.log`, and **Check answer** to run the tests.
+  starter_code: |
+    // A toy look at two Transformer details. All numbers are made up for practice.
+
+    // Step 1. Build the causal mask for a sequence of n tokens: an n x n array of 1s and 0s.
+    // Row i is token i. Entry [i][j] is 1 if token i may attend to token j, otherwise 0.
+    // A token may attend to itself and to EARLIER tokens only.
+    // causalMask(3) -> [[1, 0, 0], [1, 1, 0], [1, 1, 1]]
+    function causalMask(n) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. For each row of a mask, count how many positions that token can see.
+    // visibleCounts([[1, 0], [1, 1]]) -> [1, 2]
+    function visibleCounts(mask) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Each attention head gets an equal share of the model width.
+    // Return dModel / numHeads, or null if the width does not divide evenly.
+    // headSize(512, 8) -> 64
+    function headSize(dModel, numHeads) {
+      // TODO
+      return 0;
+    }
+
+    // Try it out:
+    console.log(causalMask(4));
+  solution_code: |
+    function causalMask(n) {
+      const mask = [];
+      for (let i = 0; i < n; i++) {
+        const row = [];
+        for (let j = 0; j < n; j++) {
+          row.push(j <= i ? 1 : 0);
+        }
+        mask.push(row);
+      }
+      return mask;
+    }
+
+    function visibleCounts(mask) {
+      return mask.map((row) => row.reduce((sum, value) => sum + value, 0));
+    }
+
+    function headSize(dModel, numHeads) {
+      return dModel % numHeads === 0 ? dModel / numHeads : null;
+    }
+  tests:
+    - name: "causalMask lets each token see itself and earlier tokens"
+      expr: 'causalMask(3)'
+      expected: [[1, 0, 0], [1, 1, 0], [1, 1, 1]]
+    - name: "causalMask of one token is a single 1"
+      expr: 'causalMask(1)'
+      expected: [[1]]
+    - name: "causalMask of zero tokens is empty"
+      expr: 'causalMask(0)'
+      expected: []
+    - name: "visibleCounts of a causal mask grows by one per token"
+      expr: 'visibleCounts(causalMask(4))'
+      expected: [1, 2, 3, 4]
+    - name: "visibleCounts of a full mask lets every token see everything"
+      expr: 'visibleCounts([[1, 1, 1], [1, 1, 1], [1, 1, 1]])'
+      expected: [3, 3, 3]
+    - name: "headSize splits 512 across 8 heads"
+      expr: 'headSize(512, 8)'
+      expected: 64
+    - name: "headSize returns null when the width does not divide evenly"
+      expr: 'headSize(512, 6)'
+      expected: null
+    - name: "headSize with a single head keeps the full width"
+      expr: 'headSize(8, 1)'
+      expected: 8
+  hints:
+    - "Think of the mask as a table with one row per token and one column per token. Which columns should be 1 for row `i`? Compare `j` with `i`."
+    - "Use two loops: an outer loop over rows `i` and an inner loop over columns `j`. Push `1` when `j <= i`, otherwise `0`. Build each row as its own array so rows do not share memory."
+    - "For `visibleCounts`, each row of 1s and 0s adds up to the number of visible positions. `mask.map(...)` over the rows, and add up each row with `reduce`."
+    - "For `headSize`, the remainder operator `%` tells you whether `dModel` divides evenly: `dModel % numHeads === 0 ? dModel / numHeads : null`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A decoder-only language model generates text one token at a time, and while it is being trained or run on a whole sequence, **no token may look at the tokens after it**. The tool that enforces this is the **causal mask**.
+        In this sandbox you will build that mask, count what each token can see, and do the small piece of arithmetic that keeps the shapes in a layer consistent.
+    - title: "Background: what a mask does"
+      body_md: |
+        Self-attention compares every position with every other position, which gives an `n x n` table of scores for `n` tokens. For a model that generates text, the original Transformer paper blocks "illegal connections" so that a prediction for position `i` can depend only on earlier positions. The paper implements this by setting those scores to minus infinity before the softmax; you will represent the same idea with 1s (allowed) and 0s (blocked).
+
+        ```text
+        4 tokens:   1 0 0 0      token 1 sees 1 position
+                    1 1 0 0      token 2 sees 2
+                    1 1 1 0      token 3 sees 3
+                    1 1 1 1      token 4 sees 4
+        ```
+
+        An encoder-style model skips the mask, so every token sees all `n` positions. The head-size rule comes from the paper's base model: model width 512, 8 heads, 64 per head.
+    - title: "Approach"
+      body_md: |
+        1. **`causalMask(n)`**: loop over rows `i` and columns `j`. The entry is 1 exactly when the column is not after the row.
+        2. **`visibleCounts(mask)`**: each row's visible count is the sum of that row.
+        3. **`headSize(dModel, numHeads)`**: attention heads split the width equally. Check for an even split first.
+
+        Simplification: real libraries use a boolean or a large negative number rather than 1s and 0s, and the paper does not say what to do when the width does not divide evenly. Returning `null` there is this lab's own choice.
+steps: []

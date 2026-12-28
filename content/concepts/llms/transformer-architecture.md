@@ -4,12 +4,13 @@ world: llms
 title: Transformer Architecture
 prerequisites: [tokenization]
 difficulty: intermediate
-lab: null
+lab: transformer-architecture-lab
 sources:
   - {title: "Vaswani et al.: Attention Is All You Need (arXiv 1706.03762)", url: "https://arxiv.org/abs/1706.03762"}
+  - {title: "Vaswani et al.: Attention Is All You Need (HTML version, sections 3 and 4)", url: "https://arxiv.org/html/1706.03762v7"}
   - {title: "Hugging Face LLM Course: How do Transformers work?", url: "https://huggingface.co/learn/llm-course/chapter1/4"}
   - {title: "Hugging Face LLM Course: Transformer Architectures", url: "https://huggingface.co/learn/llm-course/chapter1/6"}
-last_verified: 2026-12-25
+last_verified: 2026-12-27
 questions:
   - id: q-transformer-architecture-1
     type: multiple_choice
@@ -40,31 +41,92 @@ questions:
       - "A linear layer and softmax turn the result into next-token probabilities"
       - "One token is chosen from those probabilities"
 ---
-The **Transformer** is the neural-network design behind almost every modern LLM. It was introduced in 2017 in the paper "Attention Is All You Need" for machine translation, and it replaced older designs that read a sequence step by step (recurrent networks) or through small sliding windows (convolutional networks) with one idea: **attention**, which lets every position look at other positions directly.
+## What it is
+
+The **Transformer** is the neural-network design behind almost every modern large language model. It was introduced in the 2017 paper "Attention Is All You Need", which built it for machine translation. Before it, the best sequence models were **recurrent networks** (they read a sequence one step at a time) or **convolutional networks** (they look through small sliding windows). The Transformer dropped both and relied on one idea, **attention**: a layer in which every position can look directly at other positions and decide how much each one matters.
+
+Key terms:
+
+- **Embedding:** a list of numbers (a vector) that stands for a token. Its length is the model width, written `d_model`.
+- **Layer:** one repeated building block. A Transformer stacks many identical layers.
+- **Feed-forward network:** a small neural network applied to each position separately.
+- **Logits and softmax:** raw scores for every token in the vocabulary, and the function that turns them into probabilities.
 
 ## Why it matters
 
-Knowing the pieces helps you reason about cost, limits and behaviour. Attention is why long prompts get expensive, and the decoder's one-token-at-a-time nature is why output is generated sequentially. It also explains why one design shows up in chat models, text classifiers and translators.
+Older recurrent models had to finish step 1 before starting step 2, so they were slow to train on big data, and information from far-away words had to survive many steps. In a Transformer layer, every pair of positions is connected in one step, and all positions are processed at the same time. The paper reports that this made models more parallelizable and much faster to train, with better translation quality.
+
+If you build with LLMs, this design explains things you will meet constantly: why input has a maximum length, why long inputs cost more compute, and why generation happens one token at a time.
+
+## When to use it
+
+You rarely implement a Transformer yourself. You need to understand it when you:
+
+- **choose a model family:** encoder-only, decoder-only or encoder-decoder;
+- **reason about limits and cost:** attention work grows quickly with input length;
+- **read model documentation or papers:** terms such as layers, heads, embeddings and masking come from here;
+- **adapt a model:** fine-tuning, quantization and distillation all modify a Transformer.
+
+If you only call a hosted model through an API, a rough mental picture is enough.
 
 ## How it works
 
-Text is first tokenized. Each token ID becomes an **embedding**: a learned vector of numbers. Because attention by itself has no sense of order, the model adds **positional encodings** (information about where each token sits) to those vectors.
+For a decoder-only language model, one prediction runs like this:
 
-The vectors then pass through a **stack of identical layers**. Each layer has two sub-layers:
+1. **Embed.** Each token ID becomes a vector. Because the design has no recurrence or convolution, **positional information** is added to these vectors so the model can use word order. The original paper added fixed sine and cosine patterns; it found learned position vectors gave nearly identical results.
+2. **Run a stack of layers.** Each layer has two sub-layers: **multi-head self-attention** and a **position-wise feed-forward network**. Each sub-layer is wrapped in a **residual connection** (the sub-layer's input is added back to its output) followed by **layer normalization** (rescaling the numbers to keep them stable).
+3. **Mask the future.** When generating text, a position may only attend to itself and earlier positions. A **causal mask** blocks the rest, so predictions for position *i* depend only on positions before it.
+4. **Score the vocabulary.** A final linear layer plus softmax turns the last vector into next-token probabilities.
+5. **Choose one token** from those probabilities, append it, and repeat.
 
-1. **Attention**, where each position gathers information from others (next lesson).
-2. A **feed-forward network**, a small neural network applied to each position separately.
+The attention step itself is covered in the next lesson.
 
-Both are wrapped with residual connections (the sub-layer's input is added back to its output) and layer normalization. At the top, a linear layer and a **softmax** turn the final vectors into probabilities for the next token.
+## Types and variants
 
-The original design had an **encoder** (reads the whole input) and a **decoder** (writes the output, and is masked so a position cannot see later ones). Today there are three families:
+The original model had an **encoder** (reads the whole input) and a **decoder** (writes the output, also attending to the encoder). Today there are three families, summarised in the Hugging Face course:
 
-- **Encoder-only**: sees the whole input in both directions; used for understanding tasks.
-- **Decoder-only**: sees only earlier tokens; trained to predict the next token. Most modern LLMs use this.
-- **Encoder-decoder**: reads an input, then generates; common for translation and summarization.
+| Family | Attention pattern | Typical use |
+|---|---|---|
+| Encoder-only (BERT-style) | Every position sees all positions, both directions | Understanding: classification, entity recognition |
+| Decoder-only (GPT-style) | Each position sees only earlier positions | Text generation; most modern LLMs |
+| Encoder-decoder | Encoder sees everything; decoder sees its own past plus the encoder | Translation, summarization |
 
-Chat-style LLMs are usually pretrained on next-token prediction and then tuned to follow instructions.
+Decoder-only models are usually trained in two phases: pretraining on next-token prediction, then instruction tuning. Researchers also try cheaper attention patterns for long inputs, such as local (window) attention, because standard attention does work proportional to the square of the sequence length.
 
-## A common mistake
+## Worked example
 
-Thinking "Transformer" means "chatbot". It is an architecture, a blueprint. A **checkpoint** is a trained set of weights for that blueprint, and the same blueprint can be trained for very different jobs.
+The paper's base model uses `d_model = 512`, 8 attention **heads** (parallel attention computations), a per-head size of `512 / 8 = 64`, and a feed-forward inner size of 2048. Trace a 5-token input through one layer:
+
+```text
+embeddings                      5 x 512
+per head: queries/keys/values   5 x 64   (8 heads)
+per head: attention scores      5 x 5    (every token vs every token)
+per head output                 5 x 64
+8 heads joined side by side     5 x 512  (8 * 64 = 512)
+feed-forward: expand, then back 5 x 2048 -> 5 x 512
+```
+
+The shape in and out of the layer is the same (`5 x 512`), which is what lets many layers be stacked. The 5 x 5 score table is why cost grows with the square of the length: at 10 tokens it is 100 entries per head.
+
+With a causal mask on a 4-token input, token 1 may see 1 position, token 2 sees 2, token 3 sees 3 and token 4 sees 4:
+
+```text
+1 0 0 0
+1 1 0 0
+1 1 1 0
+1 1 1 1
+```
+
+## Common mistakes
+
+- **Thinking the model reads left to right like a recurrent network.** All positions in a layer are computed in parallel; the causal mask, not the order of computation, stops it peeking ahead.
+- **Forgetting position information.** Attention alone has no sense of order. Without positional encodings, shuffled input looks the same.
+- **Mixing up the families.** "Transformer" does not mean "chatbot". Encoder-only models do not generate text.
+- **Treating the paper's numbers as current.** The 6 layers, 512 width and 8 heads belong to the original base model; modern models differ. Check a model's own documentation.
+
+## Key takeaways
+
+- A Transformer is a stack of identical layers, each with attention and a feed-forward network, plus residual connections and layer normalization.
+- Position information is added to the embeddings, because attention itself does not know order.
+- Decoder-only models use a causal mask so each token only sees earlier tokens; this is what lets them generate text.
+- Attention cost grows with the square of the sequence length, which drives input limits and cost.

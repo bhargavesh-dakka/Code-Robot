@@ -1,0 +1,194 @@
+id: query-rewriting-lab
+title: "Rewrite, split and merge queries"
+concept_id: query-rewriting
+intro_md: |
+  Users do not type ideal search queries. In the sandbox on the right you will write four small query transformations: turn a chat follow-up into a standalone query, split a compound question into sub-queries, merge the results of several searches without duplicates, and assemble the list of queries to run while keeping the user's original wording.
+  Your JavaScript runs in your browser only. A real system would use a language model for the rewriting; the rules here are a deterministic stand-in so you can see the **shape** of the problem. Nothing in this lab is a real model.
+sandbox:
+  language: javascript
+  task_md: |
+    Write **`standaloneQuery`**, **`splitCompound`**, **`mergeUnique`** and **`buildSearchQueries`**. Press **Check answer** to run the tests; press **Run** to try your own examples and see your `console.log` output.
+  starter_code: |
+    // Toy query transformations. These are simple rules, NOT what a real rewriter does.
+
+    // Step 1. Turn a chat follow-up into a standalone query.
+    // `history` is the list of earlier user questions (oldest first); the LAST one is the topic.
+    // Rules:
+    //   - The follow-up (trimmed) must start with "and ", "what about " or "how about "
+    //     (any case) and history must not be empty. Otherwise return the follow-up trimmed, unchanged.
+    //   - Topic = the last question without its trailing "?" and without a leading
+    //     "what is " / "what are " plus an optional "our " or "the ".
+    //   - Rest = the follow-up after that opening phrase, without a trailing "?".
+    //     If the rest does not already start with "for ", put "for " in front of it.
+    //   - Result = topic + " " + rest.
+    // standaloneQuery(["What is our parental-leave policy?"], "and for contractors?")
+    //   -> "parental-leave policy for contractors"
+    function standaloneQuery(history, followUp) {
+      // TODO
+      return "";
+    }
+
+    // Step 2. Split a compound question into sub-queries (decomposition).
+    // Cut at every "?" and at " and " when a question word follows
+    // (what, how, who, when, where, why, which). Trim each part, drop a trailing "." or "?",
+    // drop empty parts and capitalize the first letter. Anything else stays in one piece.
+    // splitCompound("What is the refund window and how long does shipping take?")
+    //   -> ["What is the refund window", "How long does shipping take"]
+    function splitCompound(question) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Merge several result lists (arrays of chunk ids) into one list.
+    // Keep the first occurrence of each id, in the order the ids were first met.
+    // mergeUnique([["a", "b"], ["b", "c"]]) -> ["a", "b", "c"]
+    function mergeUnique(lists) {
+      // TODO
+      return [];
+    }
+
+    // Step 4. Build the list of queries to search with.
+    // Start with `original`, then the `variants`. Trim every query and collapse runs of
+    // whitespace to one space. Drop empty queries and repeats (compare ignoring case, keep the
+    // first one seen), then keep at most `maxQueries`. The original therefore always comes first.
+    // buildSearchQueries("ERR 42", ["fix error 42", "err  42"], 5) -> ["ERR 42", "fix error 42"]
+    function buildSearchQueries(original, variants, maxQueries) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    console.log(standaloneQuery(["What is our parental-leave policy?"], "and for contractors?"));
+  solution_code: |
+    function standaloneQuery(history, followUp) {
+      const text = followUp.trim();
+      const match = text.match(/^(?:and|what about|how about)\s+(.+?)\??$/i);
+      if (history.length === 0 || !match) return text;
+      const topic = history[history.length - 1]
+        .trim()
+        .replace(/\?+$/, "")
+        .replace(/^what (?:is|are)\s+(?:(?:our|the)\s+)?/i, "");
+      let rest = match[1].trim();
+      if (!/^for\s/i.test(rest)) rest = "for " + rest;
+      return topic + " " + rest;
+    }
+
+    function splitCompound(question) {
+      return question
+        .split(/\?\s*|\s+and\s+(?=(?:what|how|who|when|where|why|which)\b)/i)
+        .map((part) => part.trim().replace(/[.?]+$/, ""))
+        .filter((part) => part !== "")
+        .map((part) => part[0].toUpperCase() + part.slice(1));
+    }
+
+    function mergeUnique(lists) {
+      const seen = new Set();
+      const merged = [];
+      for (const list of lists) {
+        for (const id of list) {
+          if (!seen.has(id)) {
+            seen.add(id);
+            merged.push(id);
+          }
+        }
+      }
+      return merged;
+    }
+
+    function buildSearchQueries(original, variants, maxQueries) {
+      const seen = new Set();
+      const queries = [];
+      for (const raw of [original, ...variants]) {
+        const query = raw.trim().replace(/\s+/g, " ");
+        const key = query.toLowerCase();
+        if (query !== "" && !seen.has(key)) {
+          seen.add(key);
+          queries.push(query);
+        }
+      }
+      return queries.slice(0, maxQueries);
+    }
+  tests:
+    - name: "standaloneQuery folds the topic into an 'and for ...' follow-up"
+      expr: 'standaloneQuery(["What is our parental-leave policy?"], "and for contractors?")'
+      expected: "parental-leave policy for contractors"
+    - name: "standaloneQuery uses the latest question as topic and adds the missing 'for'"
+      expr: 'standaloneQuery(["What is our parental-leave policy?", "What is the expense limit?"], "What about interns?")'
+      expected: "expense limit for interns"
+    - name: "standaloneQuery leaves an already standalone question unchanged"
+      expr: 'standaloneQuery(["What is our parental-leave policy?"], "  How do I reset my password?  ")'
+      expected: "How do I reset my password?"
+    - name: "standaloneQuery cannot rewrite without any history"
+      expr: 'standaloneQuery([], "and for contractors?")'
+      expected: "and for contractors?"
+    - name: "splitCompound cuts at question marks and at 'and' before a question word"
+      expr: 'splitCompound("What is the refund window? How long does shipping take and who pays for returns?")'
+      expected: ["What is the refund window", "How long does shipping take", "Who pays for returns"]
+    - name: "splitCompound keeps an 'and' that joins two nouns"
+      expr: 'splitCompound("compare the refund policy in 2023 and 2024")'
+      expected: ["Compare the refund policy in 2023 and 2024"]
+    - name: "mergeUnique removes duplicates, skips empty lists and keeps first-seen order"
+      expr: 'mergeUnique([["c4", "c5", "c1"], ["c5", "c8", "c4"], [], ["c4", "c2", "c6"]])'
+      expected: ["c4", "c5", "c1", "c8", "c2", "c6"]
+    - name: "buildSearchQueries puts the original first and drops repeats ignoring case and spacing"
+      expr: 'buildSearchQueries("ERR_CONN_RESET fix", ["Fix connection reset error", "err_conn_reset   FIX", "how to fix ERR_CONN_RESET"], 5)'
+      expected: ["ERR_CONN_RESET fix", "Fix connection reset error", "how to fix ERR_CONN_RESET"]
+    - name: "buildSearchQueries skips blank variants and respects the cap"
+      expr: 'buildSearchQueries("  a b ", ["", "   ", "c d", "e f"], 2)'
+      expected: ["a b", "c d"]
+  hints:
+    - "Plan each function before coding. `standaloneQuery`: decide whether the follow-up needs help at all, then clean the old question into a topic, clean the follow-up into a remainder, and join them. `splitCompound`: describe the separators, not the pieces. `mergeUnique` and `buildSearchQueries` both need to remember what they have already seen."
+    - "`standaloneQuery` parses with one regular expression that has a capture group, for example `text.match(/^(?:and|what about|how about)\\s+(.+?)\\??$/i)`. If it returns `null`, or the history is empty, return `text`. Build the topic from the last history item with `replace` calls (drop `/\\?+$/`, then a leading `what is`/`what are` plus an optional `our`/`the`)."
+    - "`splitCompound`: one `split` call can cut at both separators with `/\\?\\s*|\\s+and\\s+(?=(?:what|how|who|when|where|why|which)\\b)/i`. The `(?=...)` part is a lookahead: it checks the next word without consuming it. Then `map` to trim and capitalize, and `filter` out empty parts. `mergeUnique`: a `Set` of seen ids plus an output array."
+    - "`buildSearchQueries`: loop over `[original, ...variants]`. For each, `raw.trim().replace(/\\s+/g, \" \")` gives the cleaned query and `.toLowerCase()` gives the key to look up in a `Set`. Push only non-empty queries whose key is new, and finish with `slice(0, maxQueries)`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A user's question is rarely the best possible search query. It may depend on earlier chat turns ("and for contractors?") or pack several needs into one sentence. **Query rewriting** (also called query transformation) changes the question *before* retrieval so that the search finds better chunks.
+
+        You will practise four pieces: making a follow-up **standalone**, **decomposing** a compound question, **merging** the results of several searches, and **assembling** the final list of queries without losing the user's own words.
+    - title: "Background: what real systems do"
+      body_md: |
+        The LangChain docs describe transforming a question into one to three focused queries, searching with each, and removing duplicate chunks afterwards. Its chat guidance describes a **standalone question**: a model gets the chat history and the latest message and reformulates it, returning it unchanged if it needs no help. LlamaIndex describes breaking a query into sub-questions, either in a single step or in multiple steps where earlier answers inform later queries.
+
+        Real rewriters are language models. They can also paraphrase away exact names, codes or numbers the user typed, and LangChain notes that semantic search on its own can miss exact codes. Keeping the original query among those you search is a practical safeguard (our suggestion, not a rule from the docs).
+
+        **Simplifications made here:** your functions are fixed, English-only string rules over toy sentences. They use only the *last* question as the topic, whereas a real rewriter reads the whole history. They break on many natural questions: the "2023 and 2024" test is one place where splitting on "and" would be wrong. Treat them as a model of the *shape* of the task, not as a recipe.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`standaloneQuery`**: first decide whether the follow-up needs help (right opening words, and there is history). Then clean the previous question into a short topic, clean the follow-up into a short remainder, and glue them together.
+        2. **`splitCompound`**: describe the *separators* in one regular expression, split, then tidy each piece. Working on the separator rather than on the pieces keeps the code short.
+        3. **`mergeUnique`**: the multi-query step. Each search returns a list of ids; the merged list holds every id once, ordered by when you first saw it.
+        4. **`buildSearchQueries`**: the original comes first, then the variants. Normalize whitespace, ignore case when checking repeats, skip blanks, and cap the count, because every query is another search.
+
+        When you press Run, try your own sentences and notice where the rules break. That is the argument for letting a model do this work, and for measuring whether it helps.
+    - title: "Why keep the original query?"
+      body_md: |
+        Suppose the user types `ERR_CONN_RESET fix`. A rewriter might return "fix connection reset error", which reads nicely but no longer contains the exact string that appears in your documents. Searching with both gives you the paraphrase's recall **and** the exact match.
+
+        The cap matters too: more queries mean more searches, more latency and a longer merged list to fit in the prompt.
+steps:
+  - id: standalone-term
+    prompt: "Name the kind of question a chat rewrite should produce."
+    question:
+      id: q-lab-query-rewriting-1
+      type: fill_blank
+      prompt: "A rewritten question that can be understood without the chat history is called a ___ question."
+      accepted: [standalone, stand-alone, "stand alone"]
+    mock_output: |
+      > history:  "What is our parental-leave policy?"
+      > latest:   "and for contractors?"
+      > rewrite:  "Parental-leave policy for contractors"
+      > (scripted illustration; a real rewrite would come from a language model)
+  - id: merge-duplicates
+    prompt: "Complete the rule for combining the results of several searches."
+    question:
+      id: q-lab-query-rewriting-2
+      type: fill_blank
+      prompt: "After searching with several generated queries, merge the lists and remove ___ chunks."
+      accepted: [duplicate, duplicates, duplicated, repeated, repeat]
+    mock_output: |
+      > query A -> [c4, c5, c1]
+      > query B -> [c5, c8, c4]
+      > merged  -> [c4, c5, c1, c8]
+      > (illustrative ids only)

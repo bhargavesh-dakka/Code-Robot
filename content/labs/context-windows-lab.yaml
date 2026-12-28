@@ -1,0 +1,129 @@
+id: context-windows-lab
+title: "Fit a conversation into a token budget"
+concept_id: context-windows
+intro_md: |
+  You will write the small piece of logic every chat app needs: add up the tokens in a conversation, check whether a request fits, and **trim the oldest turns while always keeping the system prompt**.
+  The token counts are toy numbers attached to each message. Work in the **sandbox on the right**; your JavaScript runs in your browser only, and nothing here calls a real model.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`totalTokens`**, **`canSend`** and **`fitToBudget`**.
+    Press **Run** to see your `console.log` output, and **Check answer** to run the tests.
+  starter_code: |
+    // Each message looks like { id: "u1", role: "user", tokens: 30 }.
+    // Token counts are given; you do not need a tokenizer here.
+
+    // Step 1. Total tokens of all messages.
+    function totalTokens(messages) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. True if the input plus the room reserved for the answer fits in the window.
+    // The model's answer counts toward the window too.
+    // canSend(messages, 200, 60) is true when totalTokens(messages) + 60 <= 200.
+    function canSend(messages, windowSize, maxOutput) {
+      // TODO
+      return false;
+    }
+
+    // Step 3. Return the messages to send, in their original order.
+    // - The input may use at most windowSize - maxOutput tokens.
+    // - Never drop a message whose role is "system".
+    // - Drop the OLDEST non-system messages first, one at a time, until it fits.
+    // - If the system messages alone are too big, keep them and drop everything else.
+    // Do not change the array you are given.
+    function fitToBudget(messages, windowSize, maxOutput) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const chat = [
+      { id: "sys", role: "system", tokens: 20 },
+      { id: "u1", role: "user", tokens: 30 },
+      { id: "a1", role: "assistant", tokens: 50 },
+      { id: "u2", role: "user", tokens: 40 },
+    ];
+    console.log(totalTokens(chat));
+  solution_code: |
+    function totalTokens(messages) {
+      return messages.reduce((sum, message) => sum + message.tokens, 0);
+    }
+
+    function canSend(messages, windowSize, maxOutput) {
+      return totalTokens(messages) + maxOutput <= windowSize;
+    }
+
+    function fitToBudget(messages, windowSize, maxOutput) {
+      const limit = windowSize - maxOutput;
+      const kept = messages.slice();
+      let total = totalTokens(kept);
+      let i = 0;
+      while (total > limit && i < kept.length) {
+        if (kept[i].role === "system") {
+          i++;
+        } else {
+          total -= kept[i].tokens;
+          kept.splice(i, 1);
+        }
+      }
+      return kept;
+    }
+  tests:
+    - name: "totalTokens adds up every message"
+      expr: 'totalTokens([{id: "sys", role: "system", tokens: 20}, {id: "u1", role: "user", tokens: 30}, {id: "a1", role: "assistant", tokens: 50}, {id: "u2", role: "user", tokens: 40}])'
+      expected: 140
+    - name: "totalTokens of no messages is zero"
+      expr: 'totalTokens([])'
+      expected: 0
+    - name: "canSend accepts a request that exactly fills the window"
+      expr: 'canSend([{id: "sys", role: "system", tokens: 140}], 200, 60)'
+      expected: true
+    - name: "canSend rejects a request that leaves too little room for the answer"
+      expr: 'canSend([{id: "sys", role: "system", tokens: 140}], 200, 61)'
+      expected: false
+    - name: "fitToBudget keeps everything when it already fits"
+      expr: 'fitToBudget([{id: "sys", role: "system", tokens: 20}, {id: "u1", role: "user", tokens: 30}, {id: "a1", role: "assistant", tokens: 50}, {id: "u2", role: "user", tokens: 40}], 200, 60).map((m) => m.id)'
+      expected: ["sys", "u1", "a1", "u2"]
+    - name: "fitToBudget drops the oldest non-system messages first"
+      expr: 'fitToBudget([{id: "sys", role: "system", tokens: 20}, {id: "u1", role: "user", tokens: 30}, {id: "a1", role: "assistant", tokens: 50}, {id: "u2", role: "user", tokens: 40}], 150, 60).map((m) => m.id)'
+      expected: ["sys", "u2"]
+    - name: "fitToBudget never drops a system message and keeps the order"
+      expr: 'fitToBudget([{id: "u0", role: "user", tokens: 10}, {id: "sys", role: "system", tokens: 20}, {id: "u1", role: "user", tokens: 30}, {id: "a1", role: "assistant", tokens: 40}], 60, 0).map((m) => m.id)'
+      expected: ["sys", "a1"]
+    - name: "fitToBudget keeps only the system prompt when nothing else fits"
+      expr: 'fitToBudget([{id: "sys", role: "system", tokens: 20}, {id: "u1", role: "user", tokens: 30}], 100, 100).map((m) => m.id)'
+      expected: ["sys"]
+    - name: "fitToBudget of an empty conversation is empty"
+      expr: 'fitToBudget([], 100, 10)'
+      expected: []
+  hints:
+    - "Three small jobs. First get `totalTokens` right, then reuse it in the other two functions."
+    - "`canSend` is one comparison. Remember that the answer needs room too: input tokens plus `maxOutput` must be less than or equal to `windowSize`."
+    - "For `fitToBudget`, first work out the limit for the input: `windowSize - maxOutput`. Copy the array with `messages.slice()` so you do not change the caller's list."
+    - "Loop with an index `i`. While the total is above the limit: if `kept[i].role` is `\"system\"`, move to the next index; otherwise subtract its tokens from the total and remove it with `kept.splice(i, 1)` (do not increase `i` after removing)."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A model can only consider so many tokens at once. In a chat, every turn adds to what you must resend, so sooner or later you have to **decide what to leave out**. This lab builds that decision as plain code: keep the standing instructions, drop the oldest turns first, and never overflow.
+    - title: "Background: what counts"
+      body_md: |
+        The context window covers the whole request (system prompt, messages, tool definitions, documents) **and the answer the model writes**. So the room for input is the window minus the room you reserve for the answer.
+
+        ```text
+        window 150, reserve 60 for the answer -> input limit 90
+        system 20 + u1 30 + a1 50 + u2 40 = 140   too big
+        drop u1 (oldest non-system)      -> 110   still too big
+        drop a1                          ->  60   fits
+        ```
+
+        This is the "drop old messages" strategy. Other strategies, such as summarizing or retrieving only relevant pieces, trade detail for space differently.
+    - title: "Approach"
+      body_md: |
+        1. `totalTokens`: add up the `tokens` field.
+        2. `canSend`: compare the total plus the reserved output with the window.
+        3. `fitToBudget`: compute the limit, copy the list, then walk from the oldest message. Skip system messages, remove other messages until the total is at or under the limit.
+
+        Simplifications: token counts are supplied rather than counted by a tokenizer, and some providers track input and output limits separately instead of sharing one window, so check your model's documentation. Dropping a message without its reply (or its question) is also crude; real apps often drop whole turns or summarize.
+steps: []

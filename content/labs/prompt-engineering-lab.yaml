@@ -1,0 +1,145 @@
+id: prompt-engineering-lab
+title: "Assemble a prompt and check it"
+concept_id: prompt-engineering
+intro_md: |
+  You will build a tiny **prompt assembler** and two checkers: one that finds which parts of a prompt are missing, and one that flags vague words. This is the habit behind the lesson: say who, what, with which material and in what format, then **test the result against a checklist** instead of trusting your gut.
+  Nothing here calls a model. You only write the prompt text and checks, which is the part you control. Work in the **sandbox on the right**; your JavaScript runs in your browser only.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`buildPrompt`**, **`missingParts`** and **`findVague`**.
+    Press **Run** to see your `console.log` output, and **Check answer** to run the tests.
+  starter_code: |
+    // A prompt is described by parts: { role, task, context, format }.
+    // Any part may be missing, an empty string, or only spaces.
+
+    // Given helper: true when a part is missing, not a string, or only whitespace.
+    function isBlank(value) {
+      return typeof value !== "string" || value.trim() === "";
+    }
+
+    // Step 1. Assemble the prompt text. Use this layout, with a blank line between
+    // sections, and skip any blank part. Trim each value.
+    //   Role: <role>
+    //
+    //   <context>
+    //   <context text>
+    //   </context>
+    //
+    //   Task: <task>
+    //
+    //   Format: <format>
+    // The document goes before the task, because the vendors' guides advise putting
+    // long material first and the question or instruction last.
+    function buildPrompt(parts) {
+      // TODO
+      return "";
+    }
+
+    // Step 2. Return the names from `required` whose part is blank,
+    // in the order they appear in `required`.
+    function missingParts(parts, required) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Return which of the words in `vagueWords` occur in `text` as whole
+    // words, ignoring case, in the order of `vagueWords`, each at most once.
+    function findVague(text, vagueWords) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const parts = {
+      role: "You write for busy executives.",
+      task: "Summarize the article in 3 bullet points.",
+      context: "Sales rose in Q3 while costs stayed flat.",
+      format: "Plain language, at most 20 words per bullet.",
+    };
+    console.log(buildPrompt(parts));
+    console.log(missingParts({ task: "Summarize this." }, ["role", "task", "format"]));
+  solution_code: |
+    function isBlank(value) {
+      return typeof value !== "string" || value.trim() === "";
+    }
+
+    function buildPrompt(parts) {
+      const sections = [];
+      if (!isBlank(parts.role)) sections.push("Role: " + parts.role.trim());
+      if (!isBlank(parts.context)) sections.push("<context>\n" + parts.context.trim() + "\n</context>");
+      if (!isBlank(parts.task)) sections.push("Task: " + parts.task.trim());
+      if (!isBlank(parts.format)) sections.push("Format: " + parts.format.trim());
+      return sections.join("\n\n");
+    }
+
+    function missingParts(parts, required) {
+      return required.filter((name) => isBlank(parts[name]));
+    }
+
+    function findVague(text, vagueWords) {
+      const present = new Set(String(text).toLowerCase().match(/[a-z']+/g) || []);
+      const found = [];
+      for (const word of vagueWords) {
+        const lower = word.toLowerCase();
+        if (present.has(lower) && !found.includes(lower)) found.push(lower);
+      }
+      return found;
+    }
+  tests:
+    - name: "buildPrompt lays out role, context, task and format in order"
+      expr: 'buildPrompt({role: "You are an editor.", task: "Shorten it.", context: "Long text here.", format: "One sentence."})'
+      expected: "Role: You are an editor.\n\n<context>\nLong text here.\n</context>\n\nTask: Shorten it.\n\nFormat: One sentence."
+    - name: "buildPrompt skips blank parts and trims the rest"
+      expr: 'buildPrompt({role: "   ", task: "  Shorten it.  ", context: "", format: "One sentence."})'
+      expected: "Task: Shorten it.\n\nFormat: One sentence."
+    - name: "buildPrompt of an empty description is an empty string"
+      expr: 'buildPrompt({})'
+      expected: ""
+    - name: "missingParts reports blank and absent parts in the required order"
+      expr: 'missingParts({task: "Summarize.", role: "   ", format: "3 bullets"}, ["role", "task", "context", "format"])'
+      expected: ["role", "context"]
+    - name: "missingParts is empty when every required part is present"
+      expr: 'missingParts({task: "Summarize.", format: "3 bullets"}, ["task", "format"])'
+      expected: []
+    - name: "missingParts only checks the required parts"
+      expr: 'missingParts({}, ["task"])'
+      expected: ["task"]
+    - name: "findVague ignores case and punctuation, keeps list order, no repeats"
+      expr: 'findVague("Write something Nice, nice and short, etc.", ["nice", "something", "good", "etc"])'
+      expected: ["nice", "something", "etc"]
+    - name: "findVague matches whole words only"
+      expr: 'findVague("Goodness gracious", ["good"])'
+      expected: []
+  hints:
+    - "Three small jobs. `isBlank` is already written: use it everywhere you need to ask whether a part is missing."
+    - "For `buildPrompt`, push each non-blank section into a list in the fixed order (role, context, task, format), then `join(\"\\n\\n\")`. Trim each value before you use it."
+    - "`missingParts` is a filter: keep the names in `required` for which `isBlank(parts[name])` is true. For `findVague`, lowercase the text and collect its words with `match(/[a-z']+/g)`, put them in a `Set`, then walk `vagueWords` and keep those in the set."
+    - "In `findVague`, build `found` as an array. For each word in `vagueWords`: lowercase it, and if the set has it and `found` does not already include it, push it. Return `found`. Use `|| []` after `match` in case the text has no words."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A good prompt is assembled from clear parts, and a good prompt engineer **checks the result** rather than assuming it works. You will write the two small tools that make this habit concrete: an assembler that always produces the same layout, and checkers that tell you what is missing or vague before you ever send the prompt.
+    - title: "Background: the parts of a prompt"
+      body_md: |
+        The vendors' guides agree on a few habits:
+
+        - **Be clear and direct**: state the task, the output format and any constraints. Show your prompt to a colleague with no context; if they would be confused, the model likely will be too (Claude's guide).
+        - **Give context and reasons**: the model has only what is in the prompt (Gemini's guide, Claude's guide).
+        - **Separate the parts** with Markdown headings or XML-style tags so instructions and pasted material cannot blur together (OpenAI's guide, Claude's guide).
+        - **Long material first, the question last**, when the input is large (Claude's guide and Gemini's guide).
+
+        Compare these two prompts:
+
+        ```text
+        Weak  : Summarize this.
+        Better: Role + the article in <context> tags + "Summarize in 3 bullet points" + "at most 20 words per bullet"
+        ```
+    - title: "Approach"
+      body_md: |
+        1. `buildPrompt`: go through the parts in the order role, context, task, format. Skip blank ones, trim the others, and join the sections with a blank line.
+        2. `missingParts`: a filter over the `required` names. It does not matter what the parts contain, only whether they are blank.
+        3. `findVague`: split the text into lowercase words so that `Nice,` matches `nice`, then keep the vague words that appear. Whole words only, so `goodness` is not `good`.
+
+        **Simplifications.** The `Role:` / `Task:` labels and this exact layout are our own toy convention; the guides recommend separating parts but do not mandate these labels. A list of vague words is a crude lint, not a measure of prompt quality. Whether a prompt really works can only be learned by running it on test inputs against your success criteria, which this sandbox cannot do.
+steps: []

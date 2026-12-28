@@ -1,0 +1,147 @@
+id: few-shot-prompting-lab
+title: "Build a few-shot prompt and pick its examples"
+concept_id: few-shot-prompting
+intro_md: |
+  You will write the plain code around a few-shot prompt: **format** input/output examples consistently, then **choose the most relevant examples** from a pool for a new input.
+  Nothing here calls a model. You only build the prompt text, which is the part you control. Work in the **sandbox on the right**; your JavaScript runs in your browser only.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`buildFewShotPrompt`**, **`similarity`** and **`pickExamples`**.
+    Press **Run** to see your `console.log` output, and **Check answer** to run the tests.
+  starter_code: |
+    // An example looks like { input: "Great sound", output: "Positive" }.
+
+    // Given helper: the lowercase words of a text, with punctuation removed.
+    function words(text) {
+      return String(text).toLowerCase().match(/[a-z0-9']+/g) || [];
+    }
+
+    // Step 1. Build the prompt text. Layout, with a blank line between blocks:
+    //   <instruction>
+    //
+    //   Input: <example input>
+    //   Output: <example output>
+    //
+    //   ...one block per example, then the real query with an empty output:
+    //   Input: <query>
+    //   Output:
+    // With no examples (zero-shot) you get the instruction and the query block only.
+    function buildFewShotPrompt(instruction, examples, query) {
+      // TODO
+      return "";
+    }
+
+    // Step 2. Word overlap between two texts: shared distinct words divided by
+    // all distinct words in either text (Jaccard overlap, a number from 0 to 1).
+    // Two texts with no words at all score 0.
+    function similarity(a, b) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. Return the k examples whose input is most similar to the query,
+    // most similar first. Equal scores keep their order from the pool.
+    // If k is larger than the pool, return everything; if k is 0, return [].
+    // Do not change the array you are given.
+    function pickExamples(pool, query, k) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const pool = [
+      { input: "The battery died after two days", output: "Negative" },
+      { input: "Great sound and very comfortable", output: "Positive" },
+    ];
+    console.log(buildFewShotPrompt("Label the review.", pool, "It works."));
+  solution_code: |
+    function words(text) {
+      return String(text).toLowerCase().match(/[a-z0-9']+/g) || [];
+    }
+
+    function buildFewShotPrompt(instruction, examples, query) {
+      const blocks = [instruction];
+      for (const example of examples) {
+        blocks.push("Input: " + example.input + "\nOutput: " + example.output);
+      }
+      blocks.push("Input: " + query + "\nOutput:");
+      return blocks.join("\n\n");
+    }
+
+    function similarity(a, b) {
+      const setA = new Set(words(a));
+      const setB = new Set(words(b));
+      let shared = 0;
+      for (const word of setA) {
+        if (setB.has(word)) shared++;
+      }
+      const total = setA.size + setB.size - shared;
+      return total === 0 ? 0 : shared / total;
+    }
+
+    function pickExamples(pool, query, k) {
+      return pool
+        .map((example, index) => ({ example, index, score: similarity(example.input, query) }))
+        .sort((x, y) => y.score - x.score || x.index - y.index)
+        .slice(0, Math.max(0, k))
+        .map((item) => item.example);
+    }
+  tests:
+    - name: "buildFewShotPrompt lays out instruction, examples and the open query"
+      expr: 'buildFewShotPrompt("Label the review.", [{input: "Great!", output: "Positive"}, {input: "Broke fast.", output: "Negative"}], "It works.")'
+      expected: "Label the review.\n\nInput: Great!\nOutput: Positive\n\nInput: Broke fast.\nOutput: Negative\n\nInput: It works.\nOutput:"
+    - name: "buildFewShotPrompt with no examples is a zero-shot prompt"
+      expr: 'buildFewShotPrompt("Label the review.", [], "It works.")'
+      expected: "Label the review.\n\nInput: It works.\nOutput:"
+    - name: "similarity ignores case and punctuation and counts distinct words"
+      expr: 'similarity("Battery died quickly!", "the battery died")'
+      expected: 0.5
+    - name: "similarity of texts with no shared words is zero"
+      expr: 'similarity("great sound", "phone charger")'
+      expected: 0
+    - name: "similarity of two empty texts is zero"
+      expr: 'similarity("", "...")'
+      expected: 0
+    - name: "pickExamples returns the most similar examples first"
+      expr: 'pickExamples([{input: "The battery died after two days", output: "Negative"}, {input: "Great sound and very comfortable", output: "Positive"}, {input: "Battery life is amazing", output: "Positive"}, {input: "It is a phone charger", output: "Neutral"}], "The battery barely lasts a day", 2).map((e) => e.input)'
+      expected: ["The battery died after two days", "Battery life is amazing"]
+    - name: "pickExamples keeps pool order when scores are equal"
+      expr: 'pickExamples([{input: "blue car", output: "A"}, {input: "green boat", output: "B"}, {input: "red car", output: "C"}], "car", 2).map((e) => e.output)'
+      expected: ["A", "C"]
+    - name: "pickExamples returns the whole pool, ranked, when k is too large"
+      expr: 'pickExamples([{input: "green boat", output: "B"}, {input: "red car", output: "C"}], "car", 10).map((e) => e.output)'
+      expected: ["C", "B"]
+    - name: "pickExamples with k of zero returns nothing"
+      expr: 'pickExamples([{input: "red car", output: "C"}], "car", 0)'
+      expected: []
+  hints:
+    - "Three small jobs. `buildFewShotPrompt` is string work, `similarity` is set arithmetic, and `pickExamples` reuses `similarity`."
+    - "For the prompt, make a list of blocks (the instruction, one block per example, the final query block) and join the list with a blank line. A block is `\"Input: \" + text + \"\\nOutput: \" + answer`; the last block ends right after `Output:`."
+    - "For `similarity`, turn each text into `new Set(words(text))`. Count how many words of the first set are in the second (`shared`). The union size is `setA.size + setB.size - shared`. Guard against dividing by zero."
+    - "For `pickExamples`, map each example to `{ example, index, score }`, sort with `(x, y) => y.score - x.score || x.index - y.index` so the original index breaks ties, then `slice(0, k)` and map back to the example. Use `Math.max(0, k)` so a negative k cannot slice from the end."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Few-shot prompting puts worked input/output examples **inside the prompt**. Two things make it work in practice: the examples must all look the same, and they should be **relevant** to the input in front of you. This lab turns both ideas into code.
+    - title: "Background: what the vendors say"
+      body_md: |
+        - Show examples that are **relevant** (close to the real inputs), **diverse** (so the model does not latch onto an accident), and clearly **separated** from the instructions (Claude's prompting guide).
+        - Keep the **format identical** across examples, including tags, spaces, newlines and separators (Gemini's prompt strategies page).
+        - OpenAI's guide shows examples placed in the developer message; the model picks up the pattern from them without any retraining.
+
+        Why format your examples with one function? A single function guarantees every example has the same shape, which is exactly the consistency those guides ask for.
+    - title: "Approach"
+      body_md: |
+        1. `buildFewShotPrompt`: put the instruction first, then each example as `Input:` / `Output:`, then the real query with an empty `Output:` for the model to continue.
+        2. `similarity`: lowercase words only, so `Battery` and `battery!` match. Count each word once (a set), then divide the shared words by all distinct words.
+        3. `pickExamples`: score every pool item against the query, rank, keep the top k. Ties stay in pool order so results are predictable.
+
+        ```text
+        query  "The battery barely lasts a day"
+        "The battery died after two days"   shared {the, battery} = 2 of 10 distinct -> 0.2
+        "Battery life is amazing"           shared {battery}      = 1 of 9  distinct -> 0.111
+        ```
+
+        **Simplifications.** Word overlap is a crude stand-in for relevance: it counts filler words like `a` and `the`, and it cannot see that `died` and `stopped working` mean the same thing. It also ignores diversity: picking only the most similar examples can give you k examples with the same label, so real prompts check the spread of labels too. The sandbox never calls a model, so it cannot tell you how many examples are best; you measure that on your own test inputs.
+steps: []

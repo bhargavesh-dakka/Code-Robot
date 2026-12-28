@@ -1,0 +1,130 @@
+id: token-pricing-lab
+title: "Token cost calculator"
+concept_id: token-pricing
+intro_md: |
+  Build the small calculator behind every LLM bill: tokens times rate, with a separate rate for input, output and cached input, and a chat that resends its history on every turn.
+  All **rates in this lab are made up for practice** (dollars per million tokens). They are not any provider's real prices, so always check the current pricing page.
+  The sandbox runs your JavaScript in your browser only.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`requestCost`**, **`turnInputTokens`** and **`conversationCost`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // Token cost calculator. Rates are ILLUSTRATIVE dollars per 1,000,000 tokens.
+    // rates = { input, output, cacheRead, cacheWrite }  (cacheRead and cacheWrite are optional)
+
+    // Step 1. Cost in dollars of ONE request.
+    // usage = { input, output, cacheRead, cacheWrite }  (cacheRead and cacheWrite are optional, treat missing as 0)
+    // Every kind of token is priced at its own rate per million tokens.
+    function requestCost(usage, rates) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. In a chat, every request resends the system prompt and ALL earlier turns.
+    // turns = [{ user: tokens, assistant: tokens }, ...]
+    // Return the input tokens of each request: system + all earlier user and assistant tokens + this turn's user tokens.
+    function turnInputTokens(systemTokens, turns) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Total cost of the whole chat: every request's input at the input rate,
+    // plus every assistant reply at the output rate.
+    function conversationCost(systemTokens, turns, rates) {
+      // TODO
+      return 0;
+    }
+
+    // Try it out:
+    const rates = { input: 2, output: 10 };
+    const turns = [{ user: 200, assistant: 400 }, { user: 150, assistant: 300 }];
+    console.log(turnInputTokens(1000, turns));
+    console.log(conversationCost(1000, turns, rates));
+  solution_code: |
+    function requestCost(usage, rates) {
+      const n = (value) => value || 0;
+      const dollars =
+        n(usage.input) * n(rates.input) +
+        n(usage.output) * n(rates.output) +
+        n(usage.cacheRead) * n(rates.cacheRead) +
+        n(usage.cacheWrite) * n(rates.cacheWrite);
+      return dollars / 1000000;
+    }
+
+    function turnInputTokens(systemTokens, turns) {
+      const result = [];
+      let history = 0;
+      for (const turn of turns) {
+        result.push(systemTokens + history + turn.user);
+        history += turn.user + turn.assistant;
+      }
+      return result;
+    }
+
+    function conversationCost(systemTokens, turns, rates) {
+      const inputs = turnInputTokens(systemTokens, turns);
+      let input = 0;
+      let output = 0;
+      for (let i = 0; i < turns.length; i++) {
+        input += inputs[i];
+        output += turns[i].assistant;
+      }
+      return requestCost({ input, output }, rates);
+    }
+  tests:
+    - name: "requestCost prices input and output per million tokens"
+      expr: 'requestCost({"input": 2000, "output": 500}, {"input": 2, "output": 10})'
+      expected: 0.009
+    - name: "requestCost of an empty request is 0"
+      expr: 'requestCost({"input": 0, "output": 0}, {"input": 2, "output": 10})'
+      expected: 0
+    - name: "requestCost charges output at its own, higher rate"
+      expr: '[requestCost({"input": 1000000, "output": 0}, {"input": 2, "output": 10}), requestCost({"input": 0, "output": 1000000}, {"input": 2, "output": 10})]'
+      expected: [2, 10]
+    - name: "requestCost prices cache reads and writes at their own rates"
+      expr: 'requestCost({"input": 1000, "cacheRead": 4000, "cacheWrite": 500, "output": 0}, {"input": 2, "output": 10, "cacheRead": 0.2, "cacheWrite": 2.5})'
+      expected: 0.00405
+    - name: "turnInputTokens grows as history is resent"
+      expr: 'turnInputTokens(100, [{"user": 50, "assistant": 200}, {"user": 30, "assistant": 150}, {"user": 20, "assistant": 10}])'
+      expected: [150, 380, 550]
+    - name: "turnInputTokens of an empty chat is an empty list"
+      expr: 'turnInputTokens(1000, [])'
+      expected: []
+    - name: "conversationCost adds resent input and output over all turns"
+      expr: 'conversationCost(100, [{"user": 50, "assistant": 200}, {"user": 30, "assistant": 150}, {"user": 20, "assistant": 10}], {"input": 2, "output": 10})'
+      expected: 0.00576
+    - name: "conversationCost of a one-turn chat equals a single request"
+      expr: 'conversationCost(1000, [{"user": 200, "assistant": 400}], {"input": 2, "output": 10})'
+      expected: 0.0064
+  hints:
+    - "`requestCost`: each kind of token is `tokens * rate`, and the rates are per million tokens, so add up the products and divide by 1,000,000 at the end."
+    - "Optional fields may be `undefined`, and `undefined * number` is `NaN`. Write a tiny helper such as `(v) => v || 0` and wrap every usage and rate value in it."
+    - "`turnInputTokens`: keep a running `history` total. For each turn, the input is `systemTokens + history + turn.user`; afterwards add `turn.user + turn.assistant` to `history`."
+    - "`conversationCost`: sum the values from `turnInputTokens` to get total input, sum each `assistant` to get total output, then call `requestCost({ input, output }, rates)`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        LLM APIs bill by **tokens**, with input and output priced separately and quoted **per million tokens**. In this exercise you build the arithmetic yourself and see why a chat gets more expensive with every turn.
+
+        You will write three functions: the cost of one request (with optional cache rates), the input size of each chat turn, and the total cost of a chat.
+    - title: "Background: what gets billed"
+      body_md: |
+        ```text
+        cost = (input x input_rate + output x output_rate) / 1,000,000
+        ```
+
+        - **Input** is everything you send: system prompt, tools, documents, the whole history and the new message.
+        - **Output** is what the model writes back. On Claude, thinking tokens are billed as output too.
+        - **Cached input** (a reused prompt prefix) and **cache writes** have their own rates on some providers; this lab includes them as optional fields.
+
+        **Simplifications.** The rates are invented. Real pricing pages also have long-prompt tiers, batch modes and per-model differences, and a request's cache tokens are reported separately from ordinary input. Here you are simply told how many tokens fall into each bucket.
+    - title: "Approach: step by step"
+      body_md: |
+        1. **`requestCost`**: multiply each token count by its rate, add the results, divide by 1,000,000. Treat missing cache fields as 0.
+        2. **`turnInputTokens`**: go through the turns in order, keeping a running total of everything said so far. Turn *k* sends the system prompt, all earlier user and assistant messages, and the new user message.
+        3. **`conversationCost`**: reuse the two functions above. Total input is the sum of every request's input; total output is the sum of the assistant replies.
+
+        Run the sample and notice that the second request's input is bigger than the first even though the user wrote less.
+steps: []

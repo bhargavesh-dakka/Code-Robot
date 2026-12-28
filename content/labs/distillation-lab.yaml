@@ -1,0 +1,118 @@
+id: distillation-lab
+title: "Soft targets and temperature"
+concept_id: distillation
+intro_md: |
+  You will compute the softened probabilities a teacher produces at different temperatures, then the loss a student pays for not matching them.
+  This is a **toy simulation** with three made-up classes and hand-written logits. No real teacher or student model exists here. Your JavaScript runs only in your browser.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`softmax`**, **`softCrossEntropy`** and **`distillationLoss`**.
+    Press **Run** to try them with `console.log`, and **Check answer** to run the tests.
+  starter_code: |
+    // Logits are raw scores, one per class. Use Math.exp and Math.log.
+
+    // Step 1. Softmax with temperature T: p_i = exp(z_i / T) / sum_j exp(z_j / T).
+    // Subtract the largest scaled logit before exponentiating so big numbers do not overflow.
+    function softmax(logits, T) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. Cross-entropy between the teacher's softened distribution p and the student's q,
+    // both computed at temperature T:  -sum_i p_i * ln(q_i).
+    function softCrossEntropy(teacherLogits, studentLogits, T) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. Combined loss: softWeight * T*T * softCrossEntropy(at T)
+    //                      + (1 - softWeight) * hard loss,
+    // where the hard loss is -ln(q_label) with the student's softmax at T = 1.
+    function distillationLoss(teacherLogits, studentLogits, T, label, softWeight) {
+      // TODO
+      return 0;
+    }
+
+    console.log(softmax([2, 1, 0], 1));
+  solution_code: |
+    function softmax(logits, T) {
+      const scaled = logits.map((z) => z / T);
+      const top = Math.max(...scaled);
+      const exps = scaled.map((z) => Math.exp(z - top));
+      const sum = exps.reduce((a, b) => a + b, 0);
+      return exps.map((e) => e / sum);
+    }
+
+    function softCrossEntropy(teacherLogits, studentLogits, T) {
+      const p = softmax(teacherLogits, T);
+      const q = softmax(studentLogits, T);
+      let loss = 0;
+      for (let i = 0; i < p.length; i++) loss -= p[i] * Math.log(q[i]);
+      return loss;
+    }
+
+    function distillationLoss(teacherLogits, studentLogits, T, label, softWeight) {
+      const soft = T * T * softCrossEntropy(teacherLogits, studentLogits, T);
+      const hard = -Math.log(softmax(studentLogits, 1)[label]);
+      return softWeight * soft + (1 - softWeight) * hard;
+    }
+  tests:
+    - name: "softmax at temperature 1 turns logits into probabilities"
+      expr: 'softmax([2, 1, 0], 1)'
+      expected: [0.6652409557748218, 0.24472847105479764, 0.09003057317038046]
+    - name: "a higher temperature gives a softer distribution"
+      expr: 'softmax([2, 1, 0], 2)'
+      expected: [0.506480391055654, 0.3071958857184984, 0.1863237232258476]
+    - name: "softmax does not overflow on huge logits"
+      expr: 'softmax([1000, 1000], 1)'
+      expected: [0.5, 0.5]
+    - name: "softCrossEntropy of identical uniform distributions is ln 2"
+      expr: 'softCrossEntropy([0, 0], [0, 0], 1)'
+      expected: 0.6931471805599453
+    - name: "softCrossEntropy of a perfect student equals the teacher's entropy"
+      expr: 'softCrossEntropy([4, 1, 0], [4, 1, 0], 2)'
+      expected: 0.751980449791415
+    - name: "a student that disagrees with the teacher pays a higher loss"
+      expr: 'softCrossEntropy([4, 1, 0], [3, 1, 0], 3) < softCrossEntropy([4, 1, 0], [0, 1, 4], 3)'
+      expected: true
+    - name: "distillationLoss mixes the scaled soft loss and the hard loss"
+      expr: 'distillationLoss([4, 1, 0], [3, 1, 0], 3, 0, 0.9)'
+      expected: 7.662223343373719
+    - name: "distillationLoss with soft weight 0 is just the hard-label loss"
+      expr: 'distillationLoss([4, 1, 0], [3, 1, 0], 2, 0, 0)'
+      expected: 0.16984601955628567
+  hints:
+    - "In softmax, divide every logit by T first. To avoid overflow, subtract the largest scaled logit from all of them before calling Math.exp; the final probabilities are unchanged."
+    - "softCrossEntropy: compute p = softmax(teacher, T) and q = softmax(student, T), then add up -p[i] * Math.log(q[i]) over all classes."
+    - "For the hard loss, take the student's softmax at temperature 1 and read the probability at index `label`; the loss is -Math.log of that number. The soft part is multiplied by T * T."
+    - "Near-answer: return softWeight * (T * T * softCrossEntropy(teacher, student, T)) + (1 - softWeight) * (-Math.log(softmax(student, 1)[label]))."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A student model learns from a teacher by matching the teacher's **whole probability distribution**, not only its top answer. Raising the softmax temperature makes that distribution softer, so the small probabilities on wrong answers become visible.
+        In the sandbox you will compute softened probabilities and the loss the student pays when its distribution differs from the teacher's.
+    - title: "Background: temperature and the loss"
+      body_md: |
+        Hinton, Vinyals and Dean write the softmax with a temperature `T` (normally 1):
+
+        ```text
+        q_i = exp(z_i / T) / sum_j exp(z_j / T)
+        ```
+
+        A higher `T` gives a softer distribution. In the simplest distillation, the student is trained to match the teacher's softened probabilities, using the same `T` for both.
+
+        When correct labels exist, the paper uses a **weighted average of two objectives**: the cross-entropy with the soft targets at temperature `T`, and the cross-entropy with the correct label at temperature 1, with a considerably lower weight on the label term. The soft term's gradients scale as `1/T^2`, so it is multiplied by `T^2`.
+
+        **Simplification:** the paper does not give one exact formula for the weights. We use a single `softWeight` for the soft term and `1 - softWeight` for the hard term. The cross-entropy with soft targets differs from the KL divergence only by the teacher's own entropy, which does not depend on the student.
+    - title: "Approach"
+      body_md: |
+        1. **`softmax`**: divide logits by `T`, subtract the maximum, exponentiate, then divide by the sum. Try `T = 1`, `2` and `5` on the same logits and watch the numbers even out.
+        2. **`softCrossEntropy`**: get `p` (teacher) and `q` (student) at the same temperature and sum `-p[i] * ln(q[i])`.
+        3. **`distillationLoss`**: scale the soft loss by `T * T`, compute the hard loss as `-ln` of the student's probability for the true label at `T = 1`, and blend them with the weights.
+    - title: "Things to notice"
+      body_md: |
+        - If the student's distribution equals the teacher's, the soft loss is not zero; it equals the teacher's entropy. Only the gap above that is something the student can still reduce.
+        - At `T = 1` the wrong classes get tiny probabilities and barely affect the loss. A higher `T` lets them matter.
+        - With `softWeight = 0` you are back to ordinary training on the hard label.
+steps: []

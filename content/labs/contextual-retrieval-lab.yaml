@@ -1,0 +1,136 @@
+id: contextual-retrieval-lab
+title: "Contextual chunks"
+concept_id: contextual-retrieval
+intro_md: |
+  You will simulate the core move of Contextual Retrieval: **prepend a short, chunk-specific context to each chunk before indexing**, then watch a keyword search find a chunk it could not find before.
+  Everything runs in the **sandbox** on the right, as JavaScript in your browser only. The corpus is a toy with three tiny chunks, the contexts are written by hand (a real system asks a language model for them), and the search is simple word overlap, not BM25 or embeddings. It teaches the idea; it is not the real technique.
+sandbox:
+  language: javascript
+  task_md: |
+    Build four small functions: **`tokenize`**, **`contextualize`**, **`keywordScore`** and **`search`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // A toy "contextual retrieval" pipeline: keyword search over chunks.
+    // A chunk is an object like { id: "a1", text: "Revenue grew by 3%." }.
+
+    // Step 1. Lowercase the text and return its words (letters and digits only).
+    // tokenize("Acme's Q2 revenue: 3%") -> ["acme", "s", "q2", "revenue", "3"]
+    function tokenize(text) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. Return NEW chunks ({ id, text }) in which each chunk's context is
+    // prepended to its text, separated by one space. `contexts` maps chunk id -> context.
+    // A chunk with no entry in `contexts` is returned unchanged. Do not modify the input.
+    function contextualize(chunks, contexts) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Count how many DISTINCT words of the query appear in the text.
+    function keywordScore(query, text) {
+      // TODO
+      return 0;
+    }
+
+    // Step 4. Return the ids of the chunks whose score is above 0,
+    // best score first. When scores tie, keep the original chunk order.
+    function search(query, chunks) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const chunks = [{ id: "a1", text: "Revenue grew by 3% over the previous quarter." }];
+    console.log(search("acme revenue", chunks));
+    console.log(search("acme revenue", contextualize(chunks, { a1: "From the Acme Corp filing." })));
+  solution_code: |
+    function tokenize(text) {
+      return text.toLowerCase().match(/[a-z0-9]+/g) || [];
+    }
+
+    function contextualize(chunks, contexts) {
+      return chunks.map((chunk) => {
+        const hasContext = Object.prototype.hasOwnProperty.call(contexts, chunk.id);
+        return {
+          id: chunk.id,
+          text: hasContext ? contexts[chunk.id] + " " + chunk.text : chunk.text,
+        };
+      });
+    }
+
+    function keywordScore(query, text) {
+      const words = new Set(tokenize(text));
+      const terms = Array.from(new Set(tokenize(query)));
+      return terms.filter((term) => words.has(term)).length;
+    }
+
+    function search(query, chunks) {
+      return chunks
+        .map((chunk, index) => ({ id: chunk.id, index, score: keywordScore(query, chunk.text) }))
+        .filter((item) => item.score > 0)
+        .sort((a, b) => b.score - a.score || a.index - b.index)
+        .map((item) => item.id);
+    }
+  tests:
+    - name: "tokenize lowercases and keeps only letters and digits"
+      expr: 'tokenize("Acme''s Q2 revenue: 3%")'
+      expected: ["acme", "s", "q2", "revenue", "3"]
+    - name: "tokenize returns an empty list for empty text"
+      expr: 'tokenize("")'
+      expected: []
+    - name: "contextualize prepends the context to the chunk text"
+      expr: 'contextualize([{id: "a1", text: "Revenue grew."}], {a1: "From Acme."})'
+      expected: [{"id": "a1", "text": "From Acme. Revenue grew."}]
+    - name: "contextualize leaves chunks without a context unchanged"
+      expr: 'contextualize([{id: "a1", text: "Hello."}, {id: "toString", text: "No context here."}], {a1: "From Acme."})'
+      expected: [{"id": "a1", "text": "From Acme. Hello."}, {"id": "toString", "text": "No context here."}]
+    - name: "keywordScore counts distinct query words found in the text"
+      expr: 'keywordScore("revenue revenue quarter", "Revenue grew last quarter")'
+      expected: 2
+    - name: "search finds nothing for a company name the chunks never mention"
+      expr: 'search("acme corp", [{id: "b1", text: "Revenue fell by 2% over the previous quarter."}, {id: "a1", text: "Revenue grew by 3% over the previous quarter."}, {id: "a2", text: "Headcount grew by 40 people."}])'
+      expected: []
+    - name: "search finds the Acme chunks once context is prepended"
+      expr: 'search("acme corp", contextualize([{id: "b1", text: "Revenue fell by 2% over the previous quarter."}, {id: "a1", text: "Revenue grew by 3% over the previous quarter."}, {id: "a2", text: "Headcount grew by 40 people."}], {b1: "From the Birch Ltd filing for Q2 2023.", a1: "From the Acme Corp filing for Q2 2023.", a2: "From the Acme Corp filing for Q2 2023."}))'
+      expected: ["a1", "a2"]
+    - name: "search keeps the original order when scores tie"
+      expr: 'search("acme revenue previous quarter", [{id: "b1", text: "Revenue fell by 2% over the previous quarter."}, {id: "a1", text: "Revenue grew by 3% over the previous quarter."}, {id: "a2", text: "Headcount grew by 40 people."}])'
+      expected: ["b1", "a1"]
+    - name: "search ranks the right company first once context is prepended"
+      expr: 'search("acme revenue previous quarter", contextualize([{id: "b1", text: "Revenue fell by 2% over the previous quarter."}, {id: "a1", text: "Revenue grew by 3% over the previous quarter."}, {id: "a2", text: "Headcount grew by 40 people."}], {b1: "From the Birch Ltd filing for Q2 2023.", a1: "From the Acme Corp filing for Q2 2023.", a2: "From the Acme Corp filing for Q2 2023."}))'
+      expected: ["a1", "b1", "a2"]
+  hints:
+    - "For `tokenize`: lowercase the text, then `match(/[a-z0-9]+/g)` returns every run of letters and digits. `match` returns `null` when nothing matches, so add `|| []`."
+    - "For `contextualize`: use `chunks.map(...)` and return a brand-new `{ id, text }` object for every chunk. Only prepend `contexts[chunk.id] + \" \"` when the id is an own key of `contexts`; `Object.prototype.hasOwnProperty.call(contexts, chunk.id)` is safe even for an id such as `toString`."
+    - "For `keywordScore`: turn the text into a `Set` of words and the query into a `Set` of distinct terms, then count the query terms that the text's set contains. For `search`: score every chunk together with its index, drop the zeros, then sort."
+    - "The sort comparator is `(a, b) => b.score - a.score || a.index - b.index`: higher score first, and when the scores are equal the smaller original index first. Finish with `.map((item) => item.id)`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A chunk cut out of its document can lose the facts that made it findable. The chunk *"Revenue grew by 3% over the previous quarter."* never says **which company**, so a search for that company cannot match it.
+
+        Contextual Retrieval, as Anthropic describes it, fixes this at indexing time: a short, chunk-specific context is **prepended to the chunk before it is embedded and before the keyword index is built**. You will simulate that with a keyword search and see a chunk that was invisible become findable, and a ranking change.
+    - title: "Background: what is being simulated"
+      body_md: |
+        In the real technique a language model reads the whole document plus one chunk and writes a context of roughly 50 to 100 tokens. The result is used for both **contextual embeddings** and **contextual BM25**.
+
+        **Simplifications in this lab:**
+
+        - the contexts are written by hand, not by a model;
+        - the search counts how many distinct query words occur in the text. It is *not* BM25 (no term frequency, document length or rarity weighting) and there are no embeddings;
+        - three tiny chunks stand in for a corpus, so no number here says anything about real-world gains.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`tokenize`** turns text into a list of lowercase words, so `Acme` and `acme` match.
+        2. **`contextualize`** builds new chunks whose text is `context + " " + original text`. Keep the same `id`, never edit the input objects, and leave a chunk alone if it has no context.
+        3. **`keywordScore`** compares two word sets. Count each query word once, however often it is repeated.
+        4. **`search`** scores each chunk, throws away chunks that score 0, and sorts the rest by score. Equal scores keep their original order, so the result is deterministic.
+
+        Then compare the two tests that search the *same* chunks with and without context.
+    - title: "What to notice"
+      body_md: |
+        - Without context, the query `acme corp` finds **nothing**, because neither word is in any chunk. With context, the two Acme chunks appear.
+        - The query `acme revenue previous quarter` ties the Birch chunk and the Acme chunk without context. With context, the Acme chunk wins. A third chunk also appears, because it now contains the word `acme`: context can add matches that are only weakly relevant, which is why real systems still use reranking and measure with evals.
+steps: []

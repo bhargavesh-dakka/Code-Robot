@@ -1,0 +1,130 @@
+id: mrr-and-ndcg-lab
+title: "Rank metrics by hand"
+concept_id: mrr-and-ndcg
+intro_md: |
+  You will implement the formulas behind two ranking metrics: **reciprocal rank / MRR** (how early the first good result appears) and **DCG / nDCG@k** (graded relevance with a position discount).
+  You write the code in the **sandbox** on the right; it runs as JavaScript in your browser only. The inputs are just lists of relevance grades, so this is exact arithmetic, not a model, and a good way to see how the formulas treat empty, tied and missing results.
+sandbox:
+  language: javascript
+  task_md: |
+    Build four small functions: **`reciprocalRank`**, **`meanReciprocalRank`**, **`dcg`** and **`ndcg`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // Ranking metrics. A "ranking" is an array of relevance grades in the order the system
+    // returned the results: [2, 3, 0, 1] means rank 1 has grade 2, rank 2 has grade 3, ...
+    // A grade above 0 counts as relevant. Binary labels are just grades 0 and 1.
+
+    // Step 1. Reciprocal rank = 1 / (rank of the FIRST relevant result), or 0 if there is none.
+    // Rank 1 is the first position. reciprocalRank([0, 0, 1, 1]) -> 1/3
+    function reciprocalRank(ranking) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. Mean reciprocal rank = average reciprocal rank over a list of rankings (queries).
+    // No queries at all -> 0.
+    function meanReciprocalRank(rankings) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. DCG@k = sum over ranks i = 1..k of grade_i / log2(i + 1).
+    // Only the first k results count; a shorter list just stops early.
+    function dcg(ranking, k) {
+      // TODO
+      return 0;
+    }
+
+    // Step 4. nDCG@k = DCG@k of the ranking / DCG@k of the IDEAL ordering.
+    // `judged` holds the grades of ALL judged results for the query, including ones the system
+    // never returned. The ideal ordering sorts those grades from high to low.
+    // If the ideal DCG is 0, return 0.
+    function ndcg(ranking, judged, k) {
+      // TODO
+      return 0;
+    }
+
+    // Try it out:
+    console.log(reciprocalRank([0, 1, 0]));
+    console.log(dcg([3, 2, 3], 3));
+  solution_code: |
+    function reciprocalRank(ranking) {
+      const index = ranking.findIndex((grade) => grade > 0);
+      return index === -1 ? 0 : 1 / (index + 1);
+    }
+
+    function meanReciprocalRank(rankings) {
+      if (rankings.length === 0) return 0;
+      const total = rankings.reduce((sum, ranking) => sum + reciprocalRank(ranking), 0);
+      return total / rankings.length;
+    }
+
+    function dcg(ranking, k) {
+      return ranking
+        .slice(0, k)
+        .reduce((sum, grade, index) => sum + grade / Math.log2(index + 2), 0);
+    }
+
+    function ndcg(ranking, judged, k) {
+      const ideal = judged.slice().sort((a, b) => b - a);
+      const best = dcg(ideal, k);
+      return best === 0 ? 0 : dcg(ranking, k) / best;
+    }
+  tests:
+    - name: "reciprocalRank is 1 when the first result is relevant"
+      expr: 'reciprocalRank([1, 0, 0])'
+      expected: 1
+    - name: "reciprocalRank uses only the first relevant result"
+      expr: 'Math.round(reciprocalRank([0, 0, 1, 1]) * 1000) / 1000'
+      expected: 0.333
+    - name: "reciprocalRank is 0 with no relevant result or an empty list"
+      expr: '[reciprocalRank([0, 0]), reciprocalRank([])]'
+      expected: [0, 0]
+    - name: "meanReciprocalRank averages over queries"
+      expr: 'Math.round(meanReciprocalRank([[0, 1, 0], [1], [0, 0, 0, 1]]) * 10000) / 10000'
+      expected: 0.5833
+    - name: "meanReciprocalRank counts a failed query as 0 and handles no queries"
+      expr: '[meanReciprocalRank([[1], [0, 0]]), meanReciprocalRank([])]'
+      expected: [0.5, 0]
+    - name: "dcg discounts each grade by log2 of rank plus one"
+      expr: 'Math.round(dcg([3, 2, 3, 0, 1, 2], 6) * 1000) / 1000'
+      expected: 6.861
+    - name: "dcg stops at k and at the end of a short list"
+      expr: '[Math.round(dcg([3, 2, 3], 2) * 1000) / 1000, dcg([1], 5)]'
+      expected: [4.262, 1]
+    - name: "ndcg divides by the ideal of all judged results, even unreturned ones"
+      expr: 'Math.round(ndcg([3, 2, 3, 0, 1, 2], [3, 2, 3, 0, 1, 2, 3, 2], 6) * 1000) / 1000'
+      expected: 0.785
+    - name: "ndcg handles perfect, missing, unjudged and tied cases"
+      expr: '[ndcg([3, 2, 1], [3, 2, 1], 3), ndcg([0, 0], [1], 2), ndcg([1], [], 1), ndcg([1, 1], [1, 1, 1], 2)]'
+      expected: [1, 0, 0, 1]
+  hints:
+    - "For `reciprocalRank`: `ranking.findIndex((grade) => grade > 0)` gives the 0-based position of the first relevant result, or -1 if there is none. Rank = index + 1."
+    - "`meanReciprocalRank` is a sum of `reciprocalRank(...)` over the queries divided by how many queries there are. Return 0 first if the list is empty, so you never divide by zero."
+    - "For `dcg`: `ranking.slice(0, k)` keeps only the top k and copes with short lists. With a 0-based `index`, the rank is `index + 1`, so the divisor `log2(rank + 1)` is `Math.log2(index + 2)`."
+    - "For `ndcg`: build the ideal ordering with `judged.slice().sort((a, b) => b - a)` (a copy, sorted high to low), compute `dcg(ideal, k)`, return 0 if that is 0, otherwise `dcg(ranking, k)` divided by it."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Recall@k only says whether a relevant chunk is somewhere in the top k. In RAG the **order** matters, because a reranker sets it and many systems pass only the first few chunks to the model. MRR and nDCG add rank-sensitivity.
+
+        You will implement both from their definitions and see how they treat awkward cases: nothing relevant, several relevant, equal grades, and relevant items the system never returned.
+    - title: "Background: the formulas"
+      body_md: |
+        - **Reciprocal rank** of a query is `1 / rank` of the first relevant result (1, 1/2, 1/3, ...), or 0 if none appears. **MRR** is its average over queries. Later relevant results are ignored.
+        - **DCG@p** is the sum over ranks `i = 1..p` of `grade_i / log2(i + 1)`. High grades count more, and a result is worth less the lower it sits.
+        - **nDCG@p = DCG@p / IDCG@p**, where IDCG is the DCG of the best possible ordering of the judged results. A perfect ordering scores 1.
+
+        **Simplification:** this lab uses the linear-gain form of DCG above. Another common form uses `2^grade - 1` as the gain; it agrees for binary labels but not for graded ones, so always state which one you use.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`reciprocalRank`**: find the first position with a grade above 0. Mind the off-by-one: array index 0 is rank 1.
+        2. **`meanReciprocalRank`**: average, with a guard for an empty list.
+        3. **`dcg`**: keep the first `k` grades and add `grade / log2(rank + 1)`. In code with a 0-based index, the divisor is `Math.log2(index + 2)`.
+        4. **`ndcg`**: the ideal ordering comes from `judged`, **not** from the ranking. That is how a relevant result the system never returned still lowers the score.
+    - title: "Checking your numbers"
+      body_md: |
+        The DCG and nDCG tests use a worked example from the Wikipedia article on discounted cumulative gain: grades `3, 2, 3, 0, 1, 2` give DCG 6.861; two more judged results (grades 3 and 2) that were not returned make the ideal DCG 8.740, so nDCG@6 is 0.785.
+
+        The tests round results (for example to 3 decimals) so that tiny floating-point noise cannot fail a correct answer.
+steps: []

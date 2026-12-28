@@ -1,0 +1,168 @@
+id: structured-outputs-lab
+title: "Parse and validate structured output"
+concept_id: structured-outputs
+intro_md: |
+  A model's reply is only useful to your code once you can pull the JSON out of it and trust its shape.
+  In the sandbox you will write the two checks an application runs after a structured-output call: **extract** the JSON object from surrounding text, then **validate** it against a tiny schema.
+  The sandbox runs your JavaScript in your browser only. The replies are hand-written toy strings, not output from a real model.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`extractJson`**, **`validate`** and **`parseStructured`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // Toy post-processing for a model reply that should contain a JSON object.
+
+    // Step 1. Return the first complete {...} object found in `text`, parsed with JSON.parse.
+    // Return null if there is no object, it is never closed, or it is not valid JSON.
+    // Braces inside JSON strings must not count: {"note": "a } b"} is ONE object.
+    function extractJson(text) {
+      // TODO
+      return null;
+    }
+
+    // Step 2. Check `data` against a tiny schema and return a list of error strings (empty = valid).
+    // schema = { required: [names], properties: { name: { type: "string" | "number" | "boolean" } }, additionalProperties: false }
+    // Report in this order:
+    //   1. "missing: <key>"                          for each required key that is absent
+    //   2. "wrong type: <key> (expected <type>)"     for each present key listed in properties with the wrong typeof
+    //   3. "unexpected: <key>"                       for each key not in properties, only when additionalProperties === false
+    function validate(data, schema) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Combine both steps.
+    // No JSON found     -> { ok: false, errors: ["no JSON object found"] }
+    // Validation errors -> { ok: false, errors: [...] }
+    // Otherwise         -> { ok: true, data: <the parsed object> }
+    function parseStructured(text, schema) {
+      // TODO
+      return {};
+    }
+
+    // Try it out:
+    const schema = { required: ["name"], properties: { name: { type: "string" } }, additionalProperties: false };
+    console.log(parseStructured('Sure! {"name": "Ada"} Hope that helps.', schema));
+  solution_code: |
+    function extractJson(text) {
+      const start = text.indexOf("{");
+      if (start === -1) return null;
+      let depth = 0;
+      let inString = false;
+      let escaped = false;
+      for (let i = start; i < text.length; i++) {
+        const ch = text[i];
+        if (inString) {
+          if (escaped) escaped = false;
+          else if (ch === "\\") escaped = true;
+          else if (ch === '"') inString = false;
+        } else if (ch === '"') {
+          inString = true;
+        } else if (ch === "{") {
+          depth++;
+        } else if (ch === "}") {
+          depth--;
+          if (depth === 0) {
+            try {
+              return JSON.parse(text.slice(start, i + 1));
+            } catch (e) {
+              return null;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function validate(data, schema) {
+      const has = (key) => Object.prototype.hasOwnProperty.call(data, key);
+      const props = schema.properties || {};
+      const errors = [];
+      for (const key of schema.required || []) {
+        if (!has(key)) errors.push("missing: " + key);
+      }
+      for (const key of Object.keys(props)) {
+        if (has(key) && typeof data[key] !== props[key].type) {
+          errors.push("wrong type: " + key + " (expected " + props[key].type + ")");
+        }
+      }
+      if (schema.additionalProperties === false) {
+        for (const key of Object.keys(data)) {
+          if (!Object.prototype.hasOwnProperty.call(props, key)) errors.push("unexpected: " + key);
+        }
+      }
+      return errors;
+    }
+
+    function parseStructured(text, schema) {
+      const data = extractJson(text);
+      if (data === null) return { ok: false, errors: ["no JSON object found"] };
+      const errors = validate(data, schema);
+      return errors.length > 0 ? { ok: false, errors } : { ok: true, data };
+    }
+  tests:
+    - name: "extractJson finds an object surrounded by prose"
+      expr: 'extractJson(`Sure! Here you go: {"name": "Ada", "age": 36} Hope that helps.`)'
+      expected: {"name": "Ada", "age": 36}
+    - name: "extractJson keeps nested objects together"
+      expr: 'extractJson(`Result: {"user": {"name": "Ada"}, "tags": ["a"]} done`)'
+      expected: {"user": {"name": "Ada"}, "tags": ["a"]}
+    - name: "extractJson ignores braces inside strings"
+      expr: 'extractJson(`{"note": "use } carefully"} trailing text`)'
+      expected: {"note": "use } carefully"}
+    - name: "extractJson returns null when there is no object"
+      expr: 'extractJson("No data here.")'
+      expected: null
+    - name: "extractJson returns null for invalid JSON"
+      expr: 'extractJson(`Result: {name: "Ada"}`)'
+      expected: null
+    - name: "validate returns no errors for a matching object"
+      expr: 'validate({"name": "Ada", "age": 36}, {"required": ["name", "age"], "properties": {"name": {"type": "string"}, "age": {"type": "number"}}, "additionalProperties": false})'
+      expected: []
+    - name: "validate reports missing keys before wrong types"
+      expr: 'validate({"age": "36"}, {"required": ["name", "age"], "properties": {"name": {"type": "string"}, "age": {"type": "number"}}, "additionalProperties": false})'
+      expected: ["missing: name", "wrong type: age (expected number)"]
+    - name: "validate flags extra keys only when additionalProperties is false"
+      expr: '[validate({"name": "Ada", "extra": 1}, {"required": ["name"], "properties": {"name": {"type": "string"}}, "additionalProperties": false}), validate({"name": "Ada", "extra": 1}, {"required": ["name"], "properties": {"name": {"type": "string"}}})]'
+      expected: [["unexpected: extra"], []]
+    - name: "parseStructured combines extraction and validation"
+      expr: '[parseStructured(`Answer: {"name": "Ada"}`, {"required": ["name"], "properties": {"name": {"type": "string"}}}), parseStructured("nothing useful", {"required": ["name"]}), parseStructured(`{"name": 5}`, {"required": ["name"], "properties": {"name": {"type": "string"}}})]'
+      expected: [{"ok": true, "data": {"name": "Ada"}}, {"ok": false, "errors": ["no JSON object found"]}, {"ok": false, "errors": ["wrong type: name (expected string)"]}]
+  hints:
+    - "Start with `extractJson`: find the first `{` with `indexOf`, then walk forward one character at a time, keeping a counter for how many objects are currently open."
+    - "Add one to the counter on `{` and subtract one on `}`. When it returns to zero you have the end of the object. Wrap `JSON.parse(text.slice(start, i + 1))` in `try`/`catch` so invalid JSON gives `null`."
+    - "Braces inside a JSON string must not change the counter. Track an `inString` flag that flips on each `\"`, and remember that a backslash makes the next character escaped."
+    - "`validate`: build an `errors` array and add the three kinds of message in order. Use `Object.prototype.hasOwnProperty.call(data, key)` to test presence and `typeof data[key]` to test the type. `parseStructured` is then: extract, return the no-JSON result if it is `null`, validate, return `ok` based on whether `errors` is empty."
+  guide:
+    - title: "The goal"
+      body_md: |
+        When your code asks a model for JSON, two things can still go wrong: the JSON may arrive wrapped in prose, and the content may not match the shape you asked for. Even when an API enforces a schema, a careful application parses and validates the result before using it.
+
+        You will write the post-processing steps yourself:
+
+        1. **`extractJson`** pulls one JSON object out of a longer reply.
+        2. **`validate`** compares that object with a tiny schema and lists what is wrong.
+        3. **`parseStructured`** chains the two and reports `ok` or a list of errors.
+    - title: "Background: what a schema checks"
+      body_md: |
+        A **JSON Schema** describes the fields of an object. Three ideas matter here:
+
+        - `properties` gives each field a type, such as string, number or boolean.
+        - `required` lists the fields that must be present. By default a missing field is *not* an error.
+        - `additionalProperties: false` says that fields not listed in `properties` are errors. By default extra fields are allowed.
+
+        A schema checks **shape, not truth**. `{"age": 36}` passes even if the person is 52.
+
+        **Simplification.** Real JSON Schema has many more keywords (arrays, enums, nesting, length limits). This lab keeps only `required`, `properties` with `type`, and `additionalProperties`. The error strings are invented for this exercise.
+    - title: "Approach: extracting the object"
+      body_md: |
+        Imagine the reply `Sure! {"note": "a } b"} Thanks`. You cannot just look for the first `}`, because one sits inside a string.
+
+        Scan from the first `{` and keep three pieces of state: how deeply nested you are, whether you are inside a string, and whether the previous character was a backslash. Only count braces that are **outside** strings. When the depth returns to zero, slice out the text and try `JSON.parse`. If the text is never closed or does not parse, answer `null`.
+    - title: "Approach: validating and combining"
+      body_md: |
+        For `validate`, make three passes that append to one `errors` list: missing required keys, then wrong types among the keys that are present, then unexpected keys when `additionalProperties` is `false`. Keep that order, because the tests compare the list exactly.
+
+        `parseStructured` is a short function: extract, stop early if nothing was found, validate, and return `{ ok: true, data }` only when the error list is empty.
+steps: []

@@ -4,12 +4,12 @@ world: llms
 title: KV Cache
 prerequisites: [self-attention, context-windows]
 difficulty: advanced
-lab: null
+lab: kv-cache-lab
 sources:
   - {title: "Hugging Face Transformers: How caching works", url: "https://huggingface.co/docs/transformers/cache_explanation"}
   - {title: "Hugging Face Transformers: Cache strategies", url: "https://huggingface.co/docs/transformers/kv_cache"}
   - {title: "OpenAI docs: Prompt caching (what is the prompt cache)", url: "https://developers.openai.com/api/docs/guides/prompt-caching"}
-last_verified: 2026-12-25
+last_verified: 2026-12-27
 questions:
   - id: q-kv-cache-1
     type: multiple_choice
@@ -42,32 +42,84 @@ questions:
       - "Prompt caching replaces attention with a lookup table"
     correct: 1
 ---
-The **KV cache** is a store of the *key* and *value* vectors that attention layers computed for tokens already processed, so the model does not recompute them for every new token. It is what makes token-by-token generation practical. This lesson assumes you know self-attention: each token produces a query, a key and a value, and attention compares a query against keys to weight the values.
+## What it is
 
-## The problem
+An LLM writes its answer **one token at a time**: it predicts a token, appends it to the text, then predicts the next one. This is called **autoregressive** generation. Each new prediction depends on all the tokens that came before.
 
-An autoregressive model generates one token at a time, and each prediction depends on all earlier tokens. Without a cache, predicting token 1,001 means recomputing the keys and values for the previous 1,000 tokens, then token 1,002 repeats that again. Hugging Face's docs point out that this repeats the same matrix multiplications at every step.
+Inside each attention layer, every token is turned into three vectors: a **query** (what this token is looking for), a **key** (what this token offers to others) and a **value** (the information it passes on). Attention compares the newest token's query with the keys of all earlier tokens and mixes their values.
 
-## The idea
+A **KV cache** (key-value cache) saves the keys and values that were already computed for earlier tokens, so later steps reuse them instead of computing them again. It is used at **inference** time (when the model generates). Hugging Face's docs warn that enabling caching during training can cause unexpected errors.
 
-With causal attention a token cannot look at future tokens, so once a token has been processed, its key and value never change. Therefore they can be saved:
+## Why it matters
 
-1. For the newest token, compute its query, key and value.
-2. Append its key and value to the cache, which holds the keys and values of all earlier tokens (kept separately for every layer).
-3. Attend from the new query over all cached keys and values, and predict the next token.
+Without a cache, predicting token 1,001 means redoing the key and value computations for tokens 1 to 1,000, then doing the same again for token 1,002. The work repeated at every step grows as the text grows.
 
-Only the newest token's query is needed at each step, which is why the cache holds keys and values but not queries. Hugging Face's table summarizes the effect: without a cache each step recomputes all previous keys and values and attention cost per step grows quadratically with sequence length; with a cache each step computes only the current ones and the per-step cost grows linearly, while the cache's memory grows linearly with the sequence.
+A causal model (one where a token may only look at earlier tokens) never changes an earlier token's keys and values when new tokens arrive. That is why they are safe to store. The cache turns "recompute everything each step" into "compute only the new token's key and value, then append them".
 
-## Trade-offs
+The price is **memory**. The stored keys and values must stay available for the whole generation, and they grow with every token. For long contexts or many simultaneous requests, this memory adds up, so you have to budget for it.
 
-- **Memory.** The cache grows with every token. This is one reason long contexts are expensive to serve.
-- **Cache types.** In Transformers, the default dynamic cache grows as needed; a static cache pre-allocates a fixed size (friendlier to compilation but can waste attention work and memory on short sequences); a quantized cache saves memory. Models with sliding-window attention stop growing the cache at the window size on those layers.
-- **Inference only.** Hugging Face warns that caching should be used for inference and may cause unexpected errors if enabled during training.
+## When to use it
 
-## Link to prompt caching
+You almost never turn it on yourself. Libraries enable it by default for text generation (in Hugging Face Transformers it is controlled by `use_cache`). You care about it when you:
 
-OpenAI's prompt caching docs describe the same thing at service level: the prompt cache stores key-value tensors for a reusable prefix, so a later request with that exact prefix can skip recomputing them. That is why prompt caching needs an identical prefix, since the saved states for a token depend on the tokens before it.
+- **size hardware**: cache memory grows with context length and with the number of requests served at once;
+- **explain cost of long contexts**: every extra token in the context adds cache memory, on top of the compute it needs;
+- **understand prompt caching**: provider features that reuse work across requests rest on the same stored states;
+- **choose a cache type** when self-hosting a model, for example to save memory.
 
-## Common mistake
+You would disable it only for debugging or when a specific workflow requires it.
 
-Thinking the cache stores text or answers. It stores intermediate attention states. A standard cache speeds up generation without changing what the model computes (a quantized cache trades a little precision for memory).
+## How it works
+
+For one decoding step with a cache, per layer:
+
+1. Compute the query, key and value for the **newest token only**.
+2. **Append** the new key and value to that layer's cache.
+3. Compute attention for the new token against **all** cached keys and values, including the new one.
+4. Use the result to predict the next token.
+
+Caching is done **per layer**. In Hugging Face Transformers the cache is a list of layers, and each layer holds a key tensor and a value tensor of shape `[batch_size, num_heads, seq_len, head_dim]`. The attention step is still performed over the whole history; what is saved is recomputing the keys and values for it. The docs describe per-step attention cost as growing **linearly** with sequence length with a cache, versus **quadratically** without.
+
+## Types and variants
+
+Hugging Face lists several cache layouts that trade speed against memory:
+
+| Cache | Idea | Trade-off |
+|---|---|---|
+| Dynamic | Grows as tokens are added (the default) | Flexible, but its changing size prevents some compiler optimisations |
+| Static | Pre-allocates a fixed maximum size | Works with `torch.compile`, but wastes attention work on unused slots and uses more memory |
+| Quantized | Stores the cached values in a smaller number format | Lowest expected memory use |
+| Sliding window | Layers that only attend to a recent window stop growing at the window size | Caps memory, but older tokens are no longer available to those layers |
+
+At the API level there is also **prompt caching**. OpenAI's documentation explains that when it processes a prompt the model computes key-value states, and prompt caching keeps those states for a reusable **prefix** (the unchanged tokens at the start of a prompt). A later request with the same prefix can skip recomputing them; new tokens after the prefix are still processed. It stores KV tensors, not the tokens themselves. See the Prompt Caching lesson for how to use it.
+
+## Worked example
+
+Count how many token positions need their keys and values computed. Take a prompt of 4 tokens and generate 3 new tokens. Each step feeds the model the current text and produces one new token.
+
+| Step | Without cache computes | With cache computes |
+|---|---|---|
+| 1 (read the 4-token prompt) | 4 | 4 |
+| 2 (prompt + 1 new token) | 5 | 1 |
+| 3 (prompt + 2 new tokens) | 6 | 1 |
+| **Total** | **15** | **6** |
+
+The general formulas, for a prompt of `p` tokens and `g` generated tokens, are `g*p + g*(g-1)/2` without a cache and `p + g - 1` with one. With `p = 1000` and `g = 200` that is 219,900 versus 1,199.
+
+Now the memory side. Each cached token needs one key and one value vector per layer, per head. For a **made-up** model with 32 layers, 8 key-value heads, head size 128 and 2 bytes per number, one token costs `2 x 32 x 8 x 128 x 2 = 131,072` bytes (128 KiB). A 1,000-token context therefore needs about 131 million bytes (125 MiB) of cache, per sequence. These numbers illustrate scale, not any real model. The lab on the right lets you simulate both counts.
+
+## Common mistakes
+
+- **Thinking the cache stores text or answers.** It stores keys and values from the attention layers.
+- **Thinking the cache removes attention.** The new token still attends to every earlier token; only recomputation is avoided.
+- **Forgetting that memory grows with length.** A long context is not only a token-limit question; it also takes GPU memory.
+- **Confusing the two caches.** The KV cache lives inside one generation. Provider prompt caching reuses stored prefix states across requests and only matches when the prefix is identical.
+- **Assuming the cache is always on or always safe.** It is for inference, not training, and you can switch it off with a setting such as `use_cache=False`.
+
+## Key takeaways
+
+- A KV cache stores each layer's keys and values for tokens already processed, so each new step computes them only for the newest token.
+- It trades memory for speed, and the memory grows with sequence length.
+- Attention itself still covers the full history on every step.
+- Cache layouts (dynamic, static, quantized, sliding window) trade speed against memory.
+- Provider prompt caching reuses saved key-value states for an identical prompt prefix.

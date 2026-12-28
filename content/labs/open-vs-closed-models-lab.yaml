@@ -1,0 +1,158 @@
+id: open-vs-closed-models-lab
+title: "Open or closed? A licence and requirements checklist"
+concept_id: open-vs-closed-models
+intro_md: |
+  "Open" and "closed" hide several different questions: *can I download the weights?*, *is the whole system open?*, and *what does the licence let me do?*
+  You will turn those questions into a small **checklist in code**: classify a model's openness, turn a licence note into a verdict, and combine requirements into a recommendation with reasons.
+  The rules are **toy rules for practice**. They are not legal advice and they do not replace reading a model's real licence. Your JavaScript runs in your browser only, and no model is called.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`openness`**, **`licenceVerdict`** and **`recommend`**.
+    Press **Run** to see your `console.log` output, and **Check answer** to run the tests.
+  starter_code: |
+    // A model description looks like:
+    // { weightsDownloadable: true, dataInfo: false, trainingCode: false, osiApprovedTerms: false }
+
+    // Step 1. Classify how open a model is. Return exactly one of:
+    //   "closed"          - the weights cannot be downloaded
+    //   "open-source-ai"  - weights downloadable AND dataInfo AND trainingCode AND osiApprovedTerms are all true
+    //   "open-weights"    - weights downloadable, but at least one of the other three is missing
+    function openness(model) {
+      // TODO
+      return "";
+    }
+
+    // Step 2. Turn a licence note into a verdict.
+    // licence is { allowsCommercial: true | false | null }, where null means "I have not read it / unclear".
+    // Return "read-the-licence" if allowsCommercial is null (or the licence is missing),
+    // "blocked" if you plan commercial use and the licence forbids it, otherwise "ok".
+    function licenceVerdict(licence, commercial) {
+      // TODO
+      return "";
+    }
+
+    // Step 3. Recommend an approach. req looks like:
+    // { needsPrivateData, needsWeights, hasOps, commercial, licence }
+    // - If neither needsPrivateData nor needsWeights is true, nothing forces you to self-run:
+    //   return { choice: "hosted", reasons: [one reason] }.
+    // - Otherwise you want to self-run. Add one reason string for each rule that fires:
+    //   needsPrivateData, needsWeights, and (when hasOps is false) a reason that you must build serving first.
+    // - Then check the licence with licenceVerdict:
+    //   "blocked"          -> add one more reason, choice "none"
+    //   "read-the-licence" -> add one more reason, choice "read-the-licence"
+    //   "ok"               -> choice "self-run"
+    // Return { choice, reasons }. The exact wording of the reasons is up to you; the tests count them.
+    function recommend(req) {
+      // TODO
+      return { choice: "", reasons: [] };
+    }
+
+    // Try it out:
+    console.log(openness({ weightsDownloadable: true, dataInfo: false, trainingCode: false, osiApprovedTerms: false }));
+  solution_code: |
+    function openness(model) {
+      if (!model.weightsDownloadable) return "closed";
+      if (model.dataInfo && model.trainingCode && model.osiApprovedTerms) return "open-source-ai";
+      return "open-weights";
+    }
+
+    function licenceVerdict(licence, commercial) {
+      if (licence == null || licence.allowsCommercial == null) return "read-the-licence";
+      if (commercial && licence.allowsCommercial === false) return "blocked";
+      return "ok";
+    }
+
+    function recommend(req) {
+      if (!req.needsPrivateData && !req.needsWeights) {
+        return {
+          choice: "hosted",
+          reasons: ["Nothing forces you to self-run, so a hosted API is the simplest start"],
+        };
+      }
+      const reasons = [];
+      if (req.needsPrivateData) reasons.push("Prompts must stay on infrastructure you control");
+      if (req.needsWeights) reasons.push("You need the weights to fine-tune or quantize");
+      if (!req.hasOps) reasons.push("You must build hardware and serving operations first");
+      const verdict = licenceVerdict(req.licence, req.commercial);
+      if (verdict === "blocked") {
+        reasons.push("The licence does not allow commercial use");
+        return { choice: "none", reasons };
+      }
+      if (verdict === "read-the-licence") {
+        reasons.push("Licence terms are not confirmed: read the licence first");
+        return { choice: "read-the-licence", reasons };
+      }
+      return { choice: "self-run", reasons };
+    }
+  tests:
+    - name: "openness: a model with no downloadable weights is closed"
+      expr: 'openness({weightsDownloadable: false, dataInfo: true, trainingCode: true, osiApprovedTerms: true})'
+      expected: "closed"
+    - name: "openness: downloadable weights with missing training code are only open weights"
+      expr: 'openness({weightsDownloadable: true, dataInfo: true, trainingCode: false, osiApprovedTerms: true})'
+      expected: "open-weights"
+    - name: "openness: weights, data information, code and open terms together are open-source-ai"
+      expr: 'openness({weightsDownloadable: true, dataInfo: true, trainingCode: true, osiApprovedTerms: true})'
+      expected: "open-source-ai"
+    - name: "licenceVerdict: an unread licence means read-the-licence"
+      expr: '[licenceVerdict({allowsCommercial: null}, true), licenceVerdict(null, false)]'
+      expected: ["read-the-licence", "read-the-licence"]
+    - name: "licenceVerdict: a non-commercial licence blocks commercial use but not non-commercial use"
+      expr: '[licenceVerdict({allowsCommercial: false}, true), licenceVerdict({allowsCommercial: false}, false)]'
+      expected: ["blocked", "ok"]
+    - name: "recommend: with no special requirement the answer is hosted with one reason"
+      expr: '(function () { const r = recommend({needsPrivateData: false, needsWeights: false, hasOps: false, commercial: true, licence: {allowsCommercial: true}}); return [r.choice, r.reasons.length]; })()'
+      expected: ["hosted", 1]
+    - name: "recommend: private data with a non-commercial plan and operations ready is self-run"
+      expr: '(function () { const r = recommend({needsPrivateData: true, needsWeights: false, hasOps: true, commercial: false, licence: {allowsCommercial: false}}); return [r.choice, r.reasons.length]; })()'
+      expected: ["self-run", 1]
+    - name: "recommend: unclear licence stops the recommendation and every fired rule adds a reason"
+      expr: '(function () { const r = recommend({needsPrivateData: true, needsWeights: true, hasOps: false, commercial: true, licence: {allowsCommercial: null}}); return [r.choice, r.reasons.length]; })()'
+      expected: ["read-the-licence", 4]
+    - name: "recommend: a licence that forbids commercial use gives none"
+      expr: '(function () { const r = recommend({needsPrivateData: false, needsWeights: true, hasOps: true, commercial: true, licence: {allowsCommercial: false}}); return [r.choice, r.reasons.length]; })()'
+      expected: ["none", 2]
+  hints:
+    - "For `openness`, check the cheapest question first: if `model.weightsDownloadable` is false, you can return immediately. Only then ask whether all three other fields are true."
+    - "For `licenceVerdict`, handle the unknown case before anything else. `licence == null || licence.allowsCommercial == null` catches both a missing licence and a `null` note. Then `blocked` needs BOTH a commercial plan and `allowsCommercial === false`."
+    - "For `recommend`, build a `reasons` array and `push` one string per rule that fires. Return the early `hosted` answer first, then add the private-data, weights and operations reasons, then call `licenceVerdict` and add one last reason if the verdict is not `ok`."
+    - "Shape of `recommend`: `if (!req.needsPrivateData && !req.needsWeights) return {choice: \"hosted\", reasons: [...]}`; then push reasons; then `const verdict = licenceVerdict(req.licence, req.commercial)`; `blocked` -> choice `none`, `read-the-licence` -> choice `read-the-licence`, otherwise `self-run`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        People say "open model" to mean at least three different things, and a wrong guess can cost you a product launch. In this exercise you will encode the distinctions as three small functions:
+
+        1. **`openness`** sorts a model into *closed*, *open weights* or *open source AI*.
+        2. **`licenceVerdict`** turns what you found in a licence into `ok`, `blocked` or `read-the-licence`.
+        3. **`recommend`** combines your requirements into a choice **and the reasons for it**, so a teammate can check your thinking.
+    - title: "Background: three meanings of open"
+      body_md: |
+        - **Closed (hosted):** you reach the model through the provider's service under its terms. You do not receive the weights.
+        - **Open weights:** the learned parameters can be downloaded. This is an informal label. It does not promise anything about training data, training code or what you may do.
+        - **Open Source AI:** the Open Source Initiative's definition asks for the freedoms to use, study, modify and share, and says the preferred form for making modifications includes sufficiently detailed **data information**, the **code** used to train and run the system, and the **parameters**, all under OSI-approved terms.
+
+        Separately, every downloadable model comes with a **licence**. On the Hugging Face Hub the licence sits in the model card, and some models are tagged `other` or `unknown`, which means you have to read the licence text yourself.
+
+        **Simplification:** your `openness` uses four true/false fields. A real assessment against the OSI definition means reading its checklist and the model's actual documents. Never treat this toy as a certification.
+    - title: "Approach"
+      body_md: |
+        **`openness`**: go from the cheapest question to the strictest. No downloadable weights means closed, regardless of anything else. If all of data information, code and open terms are present, it is open source AI. Otherwise it is open weights.
+
+        **`licenceVerdict`**: the safe default is *not knowing*. An unread or missing licence should never be treated as "fine". `blocked` needs two facts at once: you plan commercial use **and** the licence forbids it. A non-commercial licence is no problem for a non-commercial project.
+
+        **`recommend`**: think of it as a list of rules, each of which may add one reason.
+
+        ```text
+        needsPrivateData   -> reason: prompts must stay on your own infrastructure
+        needsWeights       -> reason: you need weights to fine-tune or quantize
+        hasOps is false    -> reason: you must build serving first
+        licence not ok     -> reason about the licence, and the choice changes
+        ```
+
+        Returning reasons, not just a label, is the habit worth keeping: a choice you cannot explain is hard to review.
+    - title: "What the toy cannot tell you"
+      body_md: |
+        Real licences have conditions that no boolean can capture: attribution duties, use restrictions, size or revenue thresholds, rules for derived models. A verdict of `ok` only means *this toy found no blocker*. Always read the actual licence on the model's page, and read it again when you upgrade to a new version.
+
+steps: []

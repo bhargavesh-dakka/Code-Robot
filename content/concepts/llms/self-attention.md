@@ -4,11 +4,13 @@ world: llms
 title: Self-Attention
 prerequisites: [transformer-architecture]
 difficulty: intermediate
-lab: null
+lab: self-attention-lab
 sources:
   - {title: "Vaswani et al.: Attention Is All You Need (arXiv 1706.03762)", url: "https://arxiv.org/abs/1706.03762"}
+  - {title: "Vaswani et al.: Attention Is All You Need (HTML version, sections 3.2 and 4)", url: "https://arxiv.org/html/1706.03762v7"}
+  - {title: "Hugging Face LLM Course: How do Transformers work?", url: "https://huggingface.co/learn/llm-course/chapter1/4"}
   - {title: "Hugging Face LLM Course: Transformer Architectures", url: "https://huggingface.co/learn/llm-course/chapter1/6"}
-last_verified: 2026-12-25
+last_verified: 2026-12-27
 questions:
   - id: q-self-attention-1
     type: fill_blank
@@ -41,33 +43,89 @@ questions:
       - "It roughly halves"
     correct: 1
 ---
-**Self-attention** is the operation that lets each token in a sequence gather information from the other tokens in the same sequence. It is the core of the Transformer layer.
+## What it is
+
+**Self-attention** is the operation that lets each token in a sequence gather information from the other tokens of the same sequence. It is the core of every Transformer layer.
+
+It rests on three kinds of vectors (lists of numbers), all made from the layer's input by learned weights:
+
+- A **query** describes what one token is looking for.
+- A **key** describes what a token offers to be matched against.
+- A **value** is the information a token passes on when it is picked.
+
+The query-key-value names are a search analogy; the paper defines attention simply as mapping a query and a set of key-value pairs to an output that is a weighted sum of the values.
+
+It is called *self*-attention because the queries, keys and values all come from the same place, the previous layer's output for the same sequence.
 
 ## Why it matters
 
-Meaning depends on context. In a translation example from the Hugging Face course, translating "like" correctly requires looking at "You", and translating "this" requires looking at "course". Self-attention is how a model makes those connections. Because every position is connected to every other in one step, long-range links do not have to pass through many intermediate steps, which the original paper gives as a reason for preferring it over recurrent layers.
+The meaning of a word depends on its neighbours. In the Hugging Face course's translation example, translating "like" needs the word "You", and translating "this" needs the word "course". Self-attention is how the model makes such links.
+
+It also shortens the path between distant words. In the paper's comparison, a self-attention layer connects all positions with a constant number of sequential steps, whereas a recurrent layer needs a number of steps proportional to the sequence length. Shorter paths make long-range relationships easier to learn.
+
+## When to use it
+
+You do not choose whether to use self-attention; it is inside the models you call. You need to understand it when you:
+
+- read about **context limits** and ask why long inputs get expensive;
+- debug **masking**, for example why a generating model cannot see future tokens;
+- compare model variants that change the attention pattern or the number of heads;
+- study the **KV cache** (a later lesson), which is built around the keys and values.
 
 ## How it works
 
-For each token the layer builds three vectors from its embedding using learned weights: a **query**, a **key** and a **value**. A helpful analogy (ours, not the paper's) is a search: the query is what this token is looking for, each key describes what a token offers, and each value is the information it passes along.
+For one query, **scaled dot-product attention** does four things:
 
-For one query, scaled dot-product attention does this:
+1. **Score.** Take the dot product of the query with every key. A larger dot product means a better match.
+2. **Scale.** Divide each score by the square root of the key size, `sqrt(d_k)`. The paper's reasoning: when keys are long, dot products grow large, which pushes the softmax into regions with extremely small gradients, so scaling counteracts that.
+3. **Normalise.** Apply **softmax**, which turns the scores into weights that are positive and add up to 1.
+4. **Mix.** Output the sum of the value vectors, each multiplied by its weight.
 
-1. Take the dot product of the query with every key. High score means a good match.
-2. Divide by the square root of the key size. The paper suspects that without this, large dot products push the softmax into regions with tiny gradients.
-3. Apply **softmax**, which turns the scores into weights that are positive and add up to 1.
-4. Return the **weighted sum of the values**.
+In matrix form for all queries at once: `softmax(Q K^T / sqrt(d_k)) V`.
+
+**Masking.** For text generation a token must not use later tokens. The paper blocks those links by setting their scores to minus infinity just before the softmax, so they receive weight zero. The surviving weights are still normalised to add up to 1.
+
+**Multi-head attention.** Instead of one attention, the model projects the inputs several times with different learned projections, runs attention on each in parallel, joins the results and projects again. The paper says this lets the model attend to information from different representation subspaces at different positions.
+
+## Types and variants
+
+| Variant | Where queries come from | Where keys and values come from | Mask |
+|---|---|---|---|
+| Self-attention in an encoder | The layer's own input | The same input | None; every position sees all |
+| Masked self-attention in a decoder | The layer's own input | The same input | Only the current and earlier positions |
+| Encoder-decoder (cross) attention | The decoder | The encoder's output | None over the input |
+
+Other refinements keep the same idea but save work, such as local attention that only looks at a window of nearby positions. The Hugging Face course notes this is one way to handle longer inputs, because standard attention cost grows with the square of the sequence length.
+
+## Worked example
+
+Toy numbers, chosen only for practice. One query `[1, 0]`, two keys `[[1, 0], [0, 1]]` (so `d_k = 2`), and two values `[[10, 0], [0, 20]]`.
 
 ```text
-scores  (illustrative): [2.0, 0.5, 0.1]
-weights (illustrative): [0.72, 0.16, 0.12]
-output = 0.72*value1 + 0.16*value2 + 0.12*value3
+scores        = [1*1+0*0, 1*0+0*1] = [1, 0]
+scaled        = [1, 0] / sqrt(2)   = [0.7071, 0]
+softmax       = [0.670, 0.330]
+output        = 0.670*[10, 0] + 0.330*[0, 20] = [6.70, 6.60]
 ```
 
-It is called *self*-attention because queries, keys and values all come from the same sequence. **Multi-head attention** runs several of these in parallel with different learned projections, so the model can look for different kinds of relationships at the same time.
+The query is closer to the first key, so the first value gets more weight. Without the scaling step the weights would be `[0.731, 0.269]`, which is more extreme; with long keys the effect is much larger.
 
-In a decoder, self-attention is **masked**: scores for later positions are set to minus infinity before the softmax, so a token can only use itself and earlier tokens. This keeps generation honest, since the future is not known yet.
+If the same query were allowed to see only the first position (a mask on the second), the weights would be `[1, 0]` and the output would be exactly the first value, `[10, 0]`.
 
-## A trade-off
+**Cost:** the scores form a table with one entry per pair of positions, so a sequence twice as long has about four times as many entries. This is the quadratic cost that the paper lists as `O(n^2 * d)` per layer.
 
-Every position is compared with every other, so the work per layer grows with the square of the sequence length. That is why very long inputs are costly and why many techniques try to make attention cheaper.
+## Common mistakes
+
+- **Thinking the mask edits the data.** A mask only changes the scores just before the softmax. The token vectors themselves are untouched.
+- **Forgetting the scale factor** when implementing it: without `sqrt(d_k)` the softmax can saturate for long vectors.
+- **Forgetting that softmax needs a stable form.** With very large scores, computing `exp` directly can overflow. Subtracting the largest score first gives the same weights safely.
+- **Assuming linear cost.** Doubling the length roughly quadruples the attention work per layer.
+- **Mixing up the roles.** Weights are computed from queries and keys; the output is built only from values.
+
+## Key takeaways
+
+- Self-attention scores every token against every other, turns the scores into weights with softmax, and returns a weighted sum of value vectors.
+- Dividing by `sqrt(d_k)` keeps the softmax out of regions with tiny gradients.
+- A mask before the softmax gives blocked positions zero weight; decoders use it to hide the future.
+- Multi-head attention runs several attention computations in parallel.
+- Attention work per layer grows with the square of the sequence length.

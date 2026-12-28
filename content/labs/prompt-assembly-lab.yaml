@@ -4,7 +4,118 @@ concept_id: cache-friendly-prompt-order
 intro_md: |
   Assemble a request so a provider's prompt cache can reuse as much of it as possible.
   Caches match an identical **prefix**, so the stable parts go first and the changing parts go last.
-  Outputs shown after each answer are **scripted, illustrative examples**, not produced by a real model or a real API.
+  Answer the warm-up questions on the left (the outputs shown after each answer are **scripted, illustrative examples**, not produced by a real model or a real API), then write real code in the sandbox on the right.
+  The sandbox runs your JavaScript in your browser only, on toy data.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`orderForCaching`**, **`cacheablePrefix`** and **`breakpointIndex`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // Toy prompt assembly. A part is { name, tokens, volatile }.
+    // volatile: true means its text is different on every request (a timestamp, the new question).
+
+    // Step 1. Return a NEW array of the parts in a cache-friendly order:
+    // all non-volatile parts first, then all volatile parts.
+    // Keep the original relative order inside each group. Do not change the input array.
+    function orderForCaching(parts) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. Given parts in the order they will be sent, return how many tokens form the
+    // reusable prefix: the tokens of the parts BEFORE the first volatile part.
+    // Parts after a volatile part cannot be reused, even if they are not volatile.
+    function cacheablePrefix(parts) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. Return the index of the last part before the first volatile part: the block
+    // where a cache breakpoint belongs. Return -1 if the very first part is volatile.
+    // If no part is volatile, it is the index of the last part.
+    function breakpointIndex(parts) {
+      // TODO
+      return -1;
+    }
+
+    // Try it out:
+    const parts = [
+      { name: "timestamp", tokens: 10, volatile: true },
+      { name: "system", tokens: 800, volatile: false },
+      { name: "policy", tokens: 4000, volatile: false },
+      { name: "question", tokens: 50, volatile: true },
+    ];
+    console.log(cacheablePrefix(parts));
+    console.log(cacheablePrefix(orderForCaching(parts)));
+  solution_code: |
+    function orderForCaching(parts) {
+      const stable = parts.filter((part) => !part.volatile);
+      const changing = parts.filter((part) => part.volatile);
+      return [...stable, ...changing];
+    }
+
+    function breakpointIndex(parts) {
+      const first = parts.findIndex((part) => part.volatile);
+      return first === -1 ? parts.length - 1 : first - 1;
+    }
+
+    function cacheablePrefix(parts) {
+      const end = breakpointIndex(parts);
+      let total = 0;
+      for (let i = 0; i <= end; i++) total += parts[i].tokens;
+      return total;
+    }
+  tests:
+    - name: "orderForCaching puts stable parts first and keeps order within each group"
+      expr: 'orderForCaching([{"name": "question", "tokens": 50, "volatile": true}, {"name": "system", "tokens": 800, "volatile": false}, {"name": "timestamp", "tokens": 10, "volatile": true}, {"name": "policy", "tokens": 4000, "volatile": false}, {"name": "history", "tokens": 600, "volatile": false}]).map((p) => p.name)'
+      expected: ["system", "policy", "history", "question", "timestamp"]
+    - name: "orderForCaching leaves an already cache-friendly order unchanged"
+      expr: 'orderForCaching([{"name": "system", "tokens": 800, "volatile": false}, {"name": "question", "tokens": 50, "volatile": true}]).map((p) => p.name)'
+      expected: ["system", "question"]
+    - name: "orderForCaching returns an empty list for no parts"
+      expr: 'orderForCaching([])'
+      expected: []
+    - name: "orderForCaching does not modify the array it was given"
+      expr: '(() => { const parts = [{"name": "q", "tokens": 5, "volatile": true}, {"name": "s", "tokens": 9, "volatile": false}]; orderForCaching(parts); return parts.map((p) => p.name); })()'
+      expected: ["q", "s"]
+    - name: "cacheablePrefix is 0 when a volatile part comes first"
+      expr: 'cacheablePrefix([{"name": "timestamp", "tokens": 10, "volatile": true}, {"name": "system", "tokens": 800, "volatile": false}])'
+      expected: 0
+    - name: "cacheablePrefix stops at the first volatile part"
+      expr: 'cacheablePrefix([{"name": "system", "tokens": 800, "volatile": false}, {"name": "timestamp", "tokens": 10, "volatile": true}, {"name": "policy", "tokens": 4000, "volatile": false}])'
+      expected: 800
+    - name: "cacheablePrefix after reordering covers every stable part"
+      expr: 'cacheablePrefix(orderForCaching([{"name": "timestamp", "tokens": 10, "volatile": true}, {"name": "system", "tokens": 800, "volatile": false}, {"name": "policy", "tokens": 4000, "volatile": false}, {"name": "history", "tokens": 600, "volatile": false}, {"name": "question", "tokens": 50, "volatile": true}]))'
+      expected: 5400
+    - name: "breakpointIndex marks the last stable block, or -1 if none leads"
+      expr: '[breakpointIndex([{"tokens": 1, "volatile": false}, {"tokens": 1, "volatile": false}, {"tokens": 1, "volatile": true}]), breakpointIndex([{"tokens": 1, "volatile": true}, {"tokens": 1, "volatile": false}]), breakpointIndex([{"tokens": 1, "volatile": false}, {"tokens": 1, "volatile": false}])]'
+      expected: [1, -1, 1]
+  hints:
+    - "`orderForCaching`: split the parts into two lists with `filter`, one for parts where `volatile` is false and one where it is true, and join them: stable first."
+    - "Returning `[...stable, ...changing]` builds a brand-new array, so the input is never modified. Avoid calling `sort` directly on the argument, because it changes the array in place."
+    - "`breakpointIndex`: `findIndex` gives the position of the first volatile part (or -1 if there is none). The breakpoint is the block just before it, and if there is no volatile part it is the last index."
+    - "`cacheablePrefix`: add up `tokens` for the parts from index 0 up to and including `breakpointIndex(parts)`. If that index is -1 the loop does not run and the total stays 0."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A prompt cache reuses only the part of a request that is **identical to an earlier request, starting from the first token**. How you order the parts of a request therefore decides how much can be reused.
+
+        You will write three small functions: reorder the parts so stable content comes first, measure the reusable prefix, and find where a cache breakpoint belongs.
+    - title: "Background: stable first, changing last"
+      body_md: |
+        A typical request has these parts, from least to most likely to change: tool and system instructions, shared documents, the conversation history so far (earlier turns never change, new ones are added at the end), and finally the newest question plus anything per-request, such as a timestamp.
+
+        On providers where you mark the end of the cacheable part, you mark the **last block that is identical across requests**. Claude's docs warn that marking a block that changes every request writes a new entry each time and never produces a read.
+
+        **Simplification.** Each part is just a name, a token count and a yes/no flag. Real prompts have blocks within blocks, minimum lengths and limits on the number of breakpoints, which this lab ignores.
+    - title: "Approach: step by step"
+      body_md: |
+        1. **`orderForCaching`**: separate the volatile parts from the stable ones, keep each group in its original order, and return stable followed by volatile. Return a new array.
+        2. **`breakpointIndex`**: find the first volatile part. The breakpoint sits one position before it. With no volatile part, it is the last part. With a volatile part at the very top, there is nothing to cache and the answer is -1.
+        3. **`cacheablePrefix`**: add up the tokens of every part up to and including the breakpoint.
+
+        Run the starter example to compare the prefix before and after reordering: the timestamp at the top wastes everything.
 steps:
   - id: order-the-request
     prompt: "Put the parts of the request in a cache-friendly order."

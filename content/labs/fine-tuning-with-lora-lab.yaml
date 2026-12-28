@@ -1,0 +1,117 @@
+id: fine-tuning-with-lora-lab
+title: "LoRA parameter budget"
+concept_id: fine-tuning-with-lora
+intro_md: |
+  You will count how many numbers full fine-tuning and LoRA train for one weight matrix, then merge a tiny LoRA update into a base matrix by hand.
+  This is a **toy simulation** over small made-up matrices. No real model is trained, and the sandbox runs your JavaScript only in your browser.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`fullParams`**, **`loraParams`** and **`mergeLora`**.
+    Press **Run** to try them with `console.log`, and **Check answer** to run the tests.
+  starter_code: |
+    // One weight matrix W0 has d rows and k columns.
+
+    // Step 1. How many numbers does FULL fine-tuning train for this matrix?
+    function fullParams(d, k) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. How many numbers does a LoRA update of rank r train?
+    // LoRA learns B (d x r) and A (r x k).
+    function loraParams(d, k, r) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. Merge the update into the base matrix: W = W0 + (alpha / r) * (B times A).
+    // W0 is d x k, B is d x r, A is r x k. All matrices are arrays of rows.
+    // Return a NEW d x k matrix; do not change W0.
+    function mergeLora(W0, B, A, alpha, r) {
+      // TODO
+      return [];
+    }
+
+    console.log(fullParams(4096, 4096));
+  solution_code: |
+    function fullParams(d, k) {
+      return d * k;
+    }
+
+    function loraParams(d, k, r) {
+      return r * (d + k);
+    }
+
+    function mergeLora(W0, B, A, alpha, r) {
+      const scale = alpha / r;
+      return W0.map((row, i) =>
+        row.map((w, j) => {
+          let delta = 0;
+          for (let t = 0; t < r; t++) delta += B[i][t] * A[t][j];
+          return w + scale * delta;
+        })
+      );
+    }
+  tests:
+    - name: "fullParams counts every entry of a square matrix"
+      expr: 'fullParams(4096, 4096)'
+      expected: 16777216
+    - name: "fullParams works for a non-square matrix"
+      expr: 'fullParams(4096, 11008)'
+      expected: 45088768
+    - name: "loraParams at rank 8 on a square matrix"
+      expr: 'loraParams(4096, 4096, 8)'
+      expected: 65536
+    - name: "loraParams on a non-square matrix"
+      expr: 'loraParams(4096, 11008, 8)'
+      expected: 120832
+    - name: "loraParams at rank 1 is the smallest adapter"
+      expr: 'loraParams(4096, 4096, 1)'
+      expected: 8192
+    - name: "mergeLora adds the scaled product B times A"
+      expr: 'mergeLora([[1, 0], [0, 1]], [[1], [2]], [[3, 4]], 2, 1)'
+      expected: [[7, 8], [12, 17]]
+    - name: "mergeLora scales by alpha divided by r at rank 2"
+      expr: 'mergeLora([[0, 0], [0, 0]], [[1, 0], [0, 1]], [[1, 2], [3, 4]], 4, 2)'
+      expected: [[2, 4], [6, 8]]
+    - name: "mergeLora leaves W0 unchanged when B is all zeros"
+      expr: 'mergeLora([[5, 6], [7, 8]], [[0], [0]], [[9, 9]], 16, 1)'
+      expected: [[5, 6], [7, 8]]
+    - name: "mergeLora handles a non-square matrix"
+      expr: 'mergeLora([[1, 1, 1]], [[2]], [[1, 2, 3]], 1, 1)'
+      expected: [[3, 5, 7]]
+  hints:
+    - "Full fine-tuning trains every entry of the matrix. A matrix with d rows and k columns has how many entries?"
+    - "LoRA trains two thin matrices: B has d x r entries and A has r x k entries. Add their sizes together."
+    - "For mergeLora, entry (i, j) of B times A is the sum over t from 0 to r - 1 of B[i][t] * A[t][j]. Compute that sum, multiply it by alpha / r, and add it to W0[i][j]."
+    - "Near-answer: use W0.map((row, i) => row.map((w, j) => ...)). Inside, loop t from 0 to r - 1 adding B[i][t] * A[t][j] into delta, then return w + (alpha / r) * delta. For loraParams the answer is r * (d + k)."
+  guide:
+    - title: "The goal"
+      body_md: |
+        LoRA freezes a weight matrix `W0` and trains two thin matrices whose product is the update. In this exercise you will **count** the trainable numbers (the reason LoRA is cheap) and then **merge** the update back into `W0` (the reason LoRA adds no inference latency).
+        Everything here is a small calculation. Nothing is trained.
+    - title: "Background: what LoRA changes"
+      body_md: |
+        For a frozen matrix `W0` with `d` rows and `k` columns, the LoRA paper represents the update as `B·A`:
+
+        ```text
+        B has shape d x r      A has shape r x k      r is much smaller than d and k
+        W = W0 + (alpha / r) * B·A
+        ```
+
+        Full fine-tuning trains every entry of `W0`. LoRA trains only the entries of `B` and `A`. `alpha` is a constant, and dividing it by `r` is the scaling used in the paper and as the default in Hugging Face PEFT. (PEFT also offers a rank-stabilised variant that divides by the square root of `r`; this lab uses the original `alpha / r`.)
+
+        **Simplification:** real LoRA applies this to many layers and trains `A` and `B` with gradients. Here you only count entries and do one merge.
+    - title: "Approach"
+      body_md: |
+        1. **`fullParams`**: how many entries does a `d x k` matrix have?
+        2. **`loraParams`**: how many entries do `B` (`d x r`) and `A` (`r x k`) have together? Notice that the answer grows with `r`, not with `d * k`.
+        3. **`mergeLora`**: for every position `(i, j)` compute one entry of the matrix product `B·A` (a sum of `r` products), scale it, and add it to `W0[i][j]`. Return a new matrix so the original is untouched.
+
+        Try `console.log(loraParams(4096, 4096, 8) / fullParams(4096, 4096))` to see what share of the full count LoRA trains.
+    - title: "Things to notice"
+      body_md: |
+        - At the start of real LoRA training `B` is all zeros, so `B·A` is zero and `W` equals `W0`. One of the tests checks exactly that.
+        - Once merged, `W` is an ordinary matrix. Using it costs the same as using `W0`, which is why a merged LoRA model has no extra latency.
+steps: []

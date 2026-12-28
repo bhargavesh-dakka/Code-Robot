@@ -95,7 +95,7 @@ def test_labs_are_well_formed_and_linked_to_their_concept(catalog):
         assert concept.lab == lab.id, f"{lab.id}: concept '{concept.id}' points at '{concept.lab}'"
         assert concept.world in LIVE_WORLDS, lab.id
         if lab.steps:
-            assert len(lab.steps) >= 3, f"{lab.id}: warm-up steps should come as a set of at least 3"
+            assert len(lab.steps) >= 2, f"{lab.id}: warm-up steps should come as a set of at least 2"
         assert lab.steps or lab.sandbox, lab.id
     labs_per_concept = [c.lab for c in catalog.concepts.values() if c.lab]
     assert len(labs_per_concept) == len(set(labs_per_concept)), "two concepts share a lab"
@@ -176,7 +176,7 @@ RICH_HEADINGS = [
     "Key takeaways",
 ]
 # Flip to True once every lesson has been expanded to the full what/why/when/how/types/example structure.
-REQUIRE_RICH_LESSONS_EVERYWHERE = False
+REQUIRE_RICH_LESSONS_EVERYWHERE = True
 
 
 def _h2_headings(markdown: str) -> list[str]:

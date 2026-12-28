@@ -1,0 +1,135 @@
+id: token-estimation-lab
+title: "Rough token estimators"
+concept_id: token-estimation
+intro_md: |
+  Build two rule-of-thumb token estimators, measure their error against token counts published in the OpenAI cookbook, and use the safer one to check whether a request fits in a context window.
+  Both estimators are **rough heuristics for ordinary English text**, not real tokenizers. The sandbox runs your JavaScript in your browser only.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`estimateByChars`**, **`estimateByWords`**, **`safeEstimate`**, **`errorPercent`** and **`fitsInContext`**.
+    Press **Check answer** to run the tests; press **Run** to compare your estimates with the known counts.
+  starter_code: |
+    // Rough token estimators. Both are heuristics for ordinary English prose, not real tokenizers.
+
+    // Rule 1: about 4 characters per token. Round UP to a whole number of tokens.
+    function estimateByChars(text) {
+      // TODO
+      return 0;
+    }
+
+    // Rule 2: about 0.75 words per token (so tokens = words / 0.75). Words are separated by
+    // any whitespace; ignore empty pieces. Round UP.
+    function estimateByWords(text) {
+      // TODO
+      return 0;
+    }
+
+    // The larger of the two estimates: when checking limits, overestimating is the safer mistake.
+    function safeEstimate(text) {
+      // TODO
+      return 0;
+    }
+
+    // How far off was an estimate? Return round((estimate - actual) / actual * 100).
+    // Negative means the estimate was too low (an underestimate).
+    function errorPercent(estimate, actual) {
+      // TODO
+      return 0;
+    }
+
+    // Does the text, plus the most output you allow, fit in the context window?
+    // Use safeEstimate for the text. The total may equal the limit exactly.
+    function fitsInContext(text, maxOutputTokens, contextLimit) {
+      // TODO
+      return false;
+    }
+
+    // Known token counts, from the OpenAI cookbook (o200k_base encoding):
+    const known = [
+      ["tiktoken is great!", 6],
+      ["antidisestablishmentarianism", 6],
+      ["2 + 2 = 4", 7],
+      ["お誕生日おめでとう", 8],
+    ];
+    for (const [text, actual] of known) {
+      console.log(text, "actual", actual, "chars", estimateByChars(text), "words", estimateByWords(text));
+    }
+  solution_code: |
+    function estimateByChars(text) {
+      return Math.ceil(text.length / 4);
+    }
+
+    function estimateByWords(text) {
+      const words = text.split(/\s+/).filter((w) => w !== "").length;
+      return Math.ceil(words / 0.75);
+    }
+
+    function safeEstimate(text) {
+      return Math.max(estimateByChars(text), estimateByWords(text));
+    }
+
+    function errorPercent(estimate, actual) {
+      return Math.round(((estimate - actual) / actual) * 100);
+    }
+
+    function fitsInContext(text, maxOutputTokens, contextLimit) {
+      return safeEstimate(text) + maxOutputTokens <= contextLimit;
+    }
+  tests:
+    - name: "estimateByChars rounds up characters divided by four"
+      expr: '[estimateByChars("tiktoken is great!"), estimateByChars("abcd"), estimateByChars("abcde")]'
+      expected: [5, 1, 2]
+    - name: "estimateByChars of empty text is 0"
+      expr: 'estimateByChars("")'
+      expected: 0
+    - name: "estimateByWords divides the word count by 0.75 and rounds up"
+      expr: '[estimateByWords("tiktoken is great!"), estimateByWords("2 + 2 = 4"), estimateByWords("antidisestablishmentarianism")]'
+      expected: [4, 7, 2]
+    - name: "estimateByWords ignores extra whitespace and empty text"
+      expr: '[estimateByWords("  hello   world \n"), estimateByWords("")]'
+      expected: [3, 0]
+    - name: "safeEstimate returns the larger of the two estimates"
+      expr: '[safeEstimate("2 + 2 = 4"), safeEstimate("antidisestablishmentarianism"), safeEstimate("tiktoken is great!")]'
+      expected: [7, 7, 5]
+    - name: "errorPercent is negative for an underestimate and rounds to a whole percent"
+      expr: '[errorPercent(5, 6), errorPercent(7, 7), errorPercent(9, 6)]'
+      expected: [-17, 0, 50]
+    - name: "fitsInContext accepts an exact fit and rejects one token more"
+      expr: '[fitsInContext("word ".repeat(100), 66, 200), fitsInContext("word ".repeat(100), 67, 200)]'
+      expected: [true, false]
+    - name: "fitsInContext with empty text only compares the output budget"
+      expr: '[fitsInContext("", 10, 10), fitsInContext("", 11, 10)]'
+      expected: [true, false]
+  hints:
+    - "`estimateByChars`: `text.length / 4` rounded up with `Math.ceil`. An empty string has length 0, so the result is 0."
+    - "`estimateByWords`: `text.split(/\\s+/)` cuts at any run of whitespace, but a string with leading or trailing spaces produces empty pieces. Remove them with `.filter((w) => w !== \"\")` before counting."
+    - "Then `Math.ceil(wordCount / 0.75)`. `safeEstimate` is `Math.max` of your two estimators, and `errorPercent` is `Math.round((estimate - actual) / actual * 100)`."
+    - "`fitsInContext`: compute `safeEstimate(text) + maxOutputTokens` and compare it with `<= contextLimit`. The word `exactly` in the comment means `<=`, not `<`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Before sending a request you often need a quick idea of its size in tokens, to forecast cost and to be sure prompt plus answer fit in the model's context window. You will build the two classic rules of thumb, see how wrong they can be, and use the larger estimate for a limit check.
+    - title: "Background: rules of thumb and their limits"
+      body_md: |
+        OpenAI's docs give, for English text, about **4 characters or 0.75 words per token**. The estimators are only as good as that assumption.
+
+        | Text | Actual tokens | Chars / 4 | Words / 0.75 |
+        |---|---|---|---|
+        | `tiktoken is great!` | 6 | 5 | 4 |
+        | `antidisestablishmentarianism` | 6 | 7 | 2 |
+        | `2 + 2 = 4` | 7 | 3 | 7 |
+        | `お誕生日おめでとう` | 8 | 3 | 2 |
+
+        The actual counts come from the OpenAI cookbook for the `o200k_base` encoding. Different encodings and models give different counts, and some languages can have tokens shorter than one character.
+
+        **Simplification.** Real counting uses the model's own tokenizer or the provider's counting endpoint. These two functions are napkin maths. Remember also that the prompt and the generated output together must fit in the context window.
+    - title: "Approach: step by step"
+      body_md: |
+        1. **`estimateByChars`** and **`estimateByWords`** are one line each once you know how to count words with `split` on whitespace and remove empty pieces.
+        2. **`safeEstimate`** picks the larger result. Underestimating can overflow the window; overestimating only wastes a little room.
+        3. **`errorPercent`** turns an estimate and a known count into a signed percentage, so you can see which direction the error goes.
+        4. **`fitsInContext`** adds the output budget to the safe estimate and compares it with the limit.
+
+        Press **Run** and compare your estimates with the known counts before checking.
+steps: []

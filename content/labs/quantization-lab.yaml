@@ -1,0 +1,138 @@
+id: quantization-lab
+title: "Quantize and measure the error"
+concept_id: quantization
+intro_md: |
+  You will quantize a small list of numbers to 8-bit integers, convert them back, and measure how much was lost. Then you will see why giving each block its own scale helps when one value is an outlier.
+  This is a **toy simulation** over a handful of made-up numbers, not a real model. Your JavaScript runs only in your browser.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`quantizeInt8`**, **`dequantize`**, **`maxAbsError`** and **`roundTripBlocks`**.
+    Press **Run** to try them with `console.log`, and **Check answer** to run the tests.
+  starter_code: |
+    // Symmetric int8 quantization: integers from -127 to 127 plus ONE scale.
+
+    // Step 1. scale = absmax / 127, where absmax is the largest absolute value.
+    // Each value becomes Math.round(value / scale).
+    // If every value is 0 (absmax is 0), use scale 1 so you never divide by zero.
+    // Return { scale, q } where q is the array of integers.
+    function quantizeInt8(values) {
+      // TODO
+      return { scale: 1, q: [] };
+    }
+
+    // Step 2. Turn integers back into approximate real numbers: q * scale.
+    function dequantize(q, scale) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. The largest absolute difference between two equal-length arrays.
+    function maxAbsError(original, restored) {
+      // TODO
+      return 0;
+    }
+
+    // Step 4. Quantize and restore the values in blocks of blockSize, each block with its OWN scale.
+    // The last block may be shorter. Return the restored values as one array in the original order.
+    function roundTripBlocks(values, blockSize) {
+      // TODO
+      return [];
+    }
+
+    const x = [1.27, -1.27, 0.5, 0.333, 0];
+    console.log(quantizeInt8(x));
+  solution_code: |
+    function quantizeInt8(values) {
+      let absmax = 0;
+      for (const v of values) absmax = Math.max(absmax, Math.abs(v));
+      const scale = absmax === 0 ? 1 : absmax / 127;
+      return { scale, q: values.map((v) => Math.round(v / scale)) };
+    }
+
+    function dequantize(q, scale) {
+      return q.map((n) => n * scale);
+    }
+
+    function maxAbsError(original, restored) {
+      let worst = 0;
+      for (let i = 0; i < original.length; i++) {
+        worst = Math.max(worst, Math.abs(original[i] - restored[i]));
+      }
+      return worst;
+    }
+
+    function roundTripBlocks(values, blockSize) {
+      const restored = [];
+      for (let start = 0; start < values.length; start += blockSize) {
+        const block = values.slice(start, start + blockSize);
+        const { scale, q } = quantizeInt8(block);
+        restored.push(...dequantize(q, scale));
+      }
+      return restored;
+    }
+  tests:
+    - name: "quantizeInt8 uses absmax divided by 127 as the scale"
+      expr: 'quantizeInt8([1.27, -1.27, 0.5, 0.333, 0])'
+      expected: {scale: 0.01, q: [127, -127, 50, 33, 0]}
+    - name: "quantizeInt8 handles all-negative values"
+      expr: 'quantizeInt8([-2.54, -1])'
+      expected: {scale: 0.02, q: [-127, -50]}
+    - name: "quantizeInt8 does not divide by zero when every value is 0"
+      expr: 'quantizeInt8([0, 0]).q'
+      expected: [0, 0]
+    - name: "dequantize multiplies each integer by the scale"
+      expr: 'dequantize([127, -127, 50, 33, 0], 0.01)'
+      expected: [1.27, -1.27, 0.5, 0.33, 0]
+    - name: "the round-trip error never exceeds half a step"
+      expr: '(() => { const x = [0.9, -0.2, 0.04, 1.27, 0.333]; const r = quantizeInt8(x); return maxAbsError(x, dequantize(r.q, r.scale)) <= r.scale / 2 + 1e-12; })()'
+      expected: true
+    - name: "maxAbsError returns the largest absolute difference"
+      expr: 'maxAbsError([1, 2, 3], [1.5, 2, 2])'
+      expected: 1
+    - name: "roundTripBlocks with one big block matches per-tensor quantization"
+      expr: 'roundTripBlocks([1.27, -1.27, 0.5, 0.333, 0], 5)'
+      expected: [1.27, -1.27, 0.5, 0.33, 0]
+    - name: "roundTripBlocks keeps order and handles a shorter last block"
+      expr: 'roundTripBlocks([0.5, 0.5, 2.54], 2)'
+      expected: [0.5, 0.5, 2.54]
+    - name: "small blocks beat one scale when a block has no outlier"
+      expr: '(() => { const v = [0.14, 0.26, -0.33, 0.41, 12.7, 0.17, -0.22, 0.31]; const first = v.slice(0, 4); return maxAbsError(first, roundTripBlocks(v, 4).slice(0, 4)) < maxAbsError(first, roundTripBlocks(v, 8).slice(0, 4)); })()'
+      expected: true
+  hints:
+    - "For quantizeInt8, first find absmax by looping over Math.abs(value). The scale is absmax / 127, unless absmax is 0."
+    - "Each integer is Math.round(value / scale). dequantize is the reverse: multiply each integer by the scale."
+    - "For roundTripBlocks, step through the array with start += blockSize and take values.slice(start, start + blockSize). Quantize and dequantize each slice with its own scale, and push the results onto one output array."
+    - "Near-answer: inside the loop write `const { scale, q } = quantizeInt8(block); restored.push(...dequantize(q, scale));`. For maxAbsError keep a running maximum of Math.abs(original[i] - restored[i])."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Quantization stores numbers in fewer bits. You will build the smallest working version: turn real numbers into small integers plus one scale, turn them back, and measure the **rounding error** that this costs.
+        Then you will see how **block-wise scales** protect ordinary values from an **outlier**.
+    - title: "Background: scales and rounding"
+      body_md: |
+        In symmetric quantization the integer range is centred on zero and only a scale is stored. The QLoRA paper writes it for int8 as rescaling by the largest absolute value:
+
+        ```text
+        q = round(127 / absmax * x)        x is approximately q / (127 / absmax)
+        ```
+
+        This lab uses the equivalent `scale = absmax / 127`, so `q = round(x / scale)` and `x is approximately q * scale`. The Hugging Face quantization guide describes the same symmetric idea with a zero point fixed at 0.
+
+        Rounding to the nearest integer means a value can be off by at most **half a step** (`scale / 2`). A large outlier raises `absmax`, which raises `scale`, which makes the steps coarser for **every** value that shares that scale. Giving each block of values its own scale (block-wise or per-group quantization) limits the damage to the block that contains the outlier.
+
+        **Simplifications:** real methods store int4/int8 values in packed bytes, keep scales in a specific number format, and often use calibration data. We use plain JavaScript numbers and the full -127 to 127 range.
+    - title: "Approach"
+      body_md: |
+        1. **`quantizeInt8`**: loop once to find `absmax`, compute the scale, then map every value with `Math.round(value / scale)`. Return the scale along with the integers, because you need both to restore the numbers.
+        2. **`dequantize`**: multiply every integer by the scale.
+        3. **`maxAbsError`**: compare original and restored values one by one and keep the biggest difference.
+        4. **`roundTripBlocks`**: split the array into blocks, quantize and dequantize each block separately (reuse your first two functions), and join the results in order.
+
+        Try `maxAbsError(x, dequantize(...))` on a list with and without a big outlier, and compare different block sizes.
+    - title: "Things to notice"
+      body_md: |
+        - The error is never larger than `scale / 2`, and one test checks that.
+        - With block size equal to the whole array you get ordinary per-tensor quantization.
+        - A smaller block costs one more stored scale per block. That memory overhead is the price of the better accuracy.
+steps: []

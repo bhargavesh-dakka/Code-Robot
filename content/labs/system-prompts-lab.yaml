@@ -1,0 +1,156 @@
+id: system-prompts-lab
+title: "Build the message list and apply precedence"
+concept_id: system-prompts
+intro_md: |
+  You will write two pieces of app code around a system prompt: build the **message list** with the system message first, and resolve a **conflict between instructions** using clearly labelled precedence rules.
+  Nothing here calls a model, and a real model does not run a rule table like yours; it weighs instructions it was trained to rank. The sandbox is a deterministic **simulation** of the ordering idea. Work in the **sandbox on the right**; your JavaScript runs in your browser only.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`buildMessages`**, **`resolveSetting`** and **`mergeSettings`**.
+    Press **Run** to see your `console.log` output, and **Check answer** to run the tests.
+  starter_code: |
+    // A message looks like { role: "user", content: "Hi" }.
+
+    // Step 1. Return the list of messages to send:
+    // - first the system message { role: "system", content: systemPrompt }
+    //   (leave it out when systemPrompt is empty or only spaces),
+    // - then every message of `history`, in order,
+    // - then the new user message { role: "user", content: userInput }.
+    // Do not change the `history` array you are given.
+    function buildMessages(systemPrompt, history, userInput) {
+      // TODO
+      return [];
+    }
+
+    // Instructions come from different sources with different authority.
+    // This toy ranking follows the order in OpenAI's Model Spec:
+    // platform > developer > user.
+    const AUTHORITY = { platform: 3, developer: 2, user: 1 };
+
+    // A layer looks like { source: "developer", settings: { language: "English" } }.
+
+    // Step 2. Return the value for `key` from the layer with the highest authority
+    // that sets it. If two layers with the SAME authority both set it, the later
+    // layer in the array wins (a rule of this toy, not of any real model).
+    // Return null when no layer sets the key.
+    function resolveSetting(layers, key) {
+      // TODO
+      return null;
+    }
+
+    // Step 3. Return an object with every key that any layer sets,
+    // each holding the value chosen by resolveSetting.
+    function mergeSettings(layers) {
+      // TODO
+      return {};
+    }
+
+    // Try it out:
+    console.log(buildMessages("You are a bike-shop assistant.", [], "Do you sell helmets?"));
+    const layers = [
+      { source: "user", settings: { language: "French" } },
+      { source: "developer", settings: { language: "English" } },
+    ];
+    console.log(resolveSetting(layers, "language"));
+  solution_code: |
+    function buildMessages(systemPrompt, history, userInput) {
+      const messages = [];
+      if (systemPrompt.trim() !== "") {
+        messages.push({ role: "system", content: systemPrompt });
+      }
+      for (const message of history) {
+        messages.push(message);
+      }
+      messages.push({ role: "user", content: userInput });
+      return messages;
+    }
+
+    const AUTHORITY = { platform: 3, developer: 2, user: 1 };
+
+    function resolveSetting(layers, key) {
+      let best = null;
+      let bestRank = -1;
+      for (const layer of layers) {
+        if (!(key in layer.settings)) continue;
+        const rank = AUTHORITY[layer.source];
+        if (rank >= bestRank) {
+          best = layer.settings[key];
+          bestRank = rank;
+        }
+      }
+      return best;
+    }
+
+    function mergeSettings(layers) {
+      const keys = [];
+      for (const layer of layers) {
+        for (const key of Object.keys(layer.settings)) {
+          if (!keys.includes(key)) keys.push(key);
+        }
+      }
+      const merged = {};
+      for (const key of keys) {
+        merged[key] = resolveSetting(layers, key);
+      }
+      return merged;
+    }
+  tests:
+    - name: "buildMessages puts the system message first, then history, then the new user message"
+      expr: 'buildMessages("Be brief.", [{role: "user", content: "Hi"}, {role: "assistant", content: "Hello!"}], "Bye")'
+      expected: [{role: "system", content: "Be brief."}, {role: "user", content: "Hi"}, {role: "assistant", content: "Hello!"}, {role: "user", content: "Bye"}]
+    - name: "buildMessages leaves out a blank system prompt"
+      expr: 'buildMessages("   ", [], "Hi")'
+      expected: [{role: "user", content: "Hi"}]
+    - name: "buildMessages does not change the history it is given"
+      expr: '(function () { const history = [{role: "user", content: "a"}]; buildMessages("s", history, "b"); return history.length; })()'
+      expected: 1
+    - name: "resolveSetting lets the developer beat the user whatever the array order"
+      expr: 'resolveSetting([{source: "developer", settings: {language: "English"}}, {source: "user", settings: {language: "French"}}], "language")'
+      expected: "English"
+    - name: "resolveSetting uses a lower layer when the higher ones do not set the key"
+      expr: 'resolveSetting([{source: "developer", settings: {tone: "formal"}}, {source: "user", settings: {language: "French"}}], "language")'
+      expected: "French"
+    - name: "resolveSetting lets the platform beat the developer"
+      expr: 'resolveSetting([{source: "platform", settings: {safe: true}}, {source: "developer", settings: {safe: false}}], "safe")'
+      expected: true
+    - name: "resolveSetting returns null when no layer sets the key"
+      expr: 'resolveSetting([{source: "user", settings: {tone: "casual"}}], "language")'
+      expected: null
+    - name: "mergeSettings combines all keys and the later layer wins on equal authority"
+      expr: 'mergeSettings([{source: "user", settings: {language: "French", tone: "casual"}}, {source: "user", settings: {tone: "formal"}}, {source: "developer", settings: {language: "English"}}])'
+      expected: {language: "English", tone: "formal"}
+    - name: "mergeSettings of no layers is an empty object"
+      expr: 'mergeSettings([])'
+      expected: {}
+  hints:
+    - "Three small jobs. `buildMessages` is list building; the other two are a ranking problem you solve with the `AUTHORITY` numbers."
+    - "For `buildMessages`, start with an empty array, push the system message only if `systemPrompt.trim()` is not empty, push every history message, and finally push the user message. Pushing into a new array means the history is never changed."
+    - "For `resolveSetting`, remember the best value so far and its rank (start with rank -1). For each layer that has the key (`key in layer.settings`), compare `AUTHORITY[layer.source]` with the best rank and replace when it is greater than OR equal, so that a later layer of equal rank wins."
+    - "For `mergeSettings`, first collect every key from every layer (`Object.keys(layer.settings)`), without duplicates, then build the result with `merged[key] = resolveSetting(layers, key)`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A system prompt is the standing instruction block of an application. Two practical questions follow: **where does it go in the request**, and **what happens when instructions disagree**? You will answer both in code. The result is a simulation: real models weigh instructions, they do not look up a table.
+    - title: "Background: roles and authority"
+      body_md: |
+        - Claude's Messages API has a top-level `system` parameter, separate from the `messages` list. Gemini has a `system_instruction` parameter. OpenAI's Responses API offers an `instructions` parameter and a `developer` message role.
+        - OpenAI says developer messages are prioritized ahead of user messages, and likens them to a function definition, with user messages as the arguments. Its Model Spec names levels of authority: **platform** rules that cannot be overridden, then **developer**, then **user**; higher authority overrides lower.
+        - The system prompt is part of the request, so it consumes context-window tokens on every call.
+
+        The sandbox models the system prompt as the first message of the list, with role `system`. As the list above shows, providers differ: some take it as a separate field and some as a first message with a special role, so check your provider's documentation.
+    - title: "Approach"
+      body_md: |
+        1. `buildMessages`: build a new list. System first (if not blank), then the history, then the new user turn.
+        2. `resolveSetting`: look at every layer that sets the key, keep the value from the highest `AUTHORITY`. On a tie, the later layer replaces the earlier one.
+        3. `mergeSettings`: gather all keys, then ask `resolveSetting` about each.
+
+        ```text
+        user      language: French, tone: casual
+        user      tone: formal
+        developer language: English
+        result    language: English (developer beats user), tone: formal (later user layer wins)
+        ```
+
+        **Simplifications.** The numeric ranks and the "later wins on a tie" rule are this toy's own choices; the Model Spec describes levels of authority, not a number table. Real models also treat some instructions as defaults a user may adjust, and a system prompt is guidance the model weighs, not a guarantee, so you still test it on awkward inputs.
+steps: []

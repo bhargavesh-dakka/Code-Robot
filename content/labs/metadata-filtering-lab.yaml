@@ -1,0 +1,157 @@
+id: metadata-filtering-lab
+title: "Filter first or filter last?"
+concept_id: metadata-filtering
+intro_md: |
+  A metadata filter says "only chunks whose fields match this condition may appear". The order in which you apply it, **before** or **after** the similarity search, changes the answer.
+  In the sandbox on the right you will implement both orders over a **toy collection of six chunks with 2-number vectors** and see why post-filtering can return fewer than k results. Plain JavaScript, run only in your browser.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`matchesFilter`**, **`preFilterSearch`** and **`postFilterSearch`**.
+    Press **Check answer** to run the tests; press **Run** to experiment with `console.log`.
+  starter_code: |
+    // Metadata filtering on a toy collection. A chunk is {id, vector, meta}.
+    // A filter is an object like {dept: "hr", year: 2024}: EVERY listed field must be equal.
+
+    // Provided for you: the k chunks most similar to `query` (cosine), best first.
+    function topKBySimilarity(chunks, query, k) {
+      const cosine = (a, b) => {
+        const dot = a[0] * b[0] + a[1] * b[1];
+        const len = Math.hypot(a[0], a[1]) * Math.hypot(b[0], b[1]);
+        return len === 0 ? 0 : dot / len;
+      };
+      return chunks
+        .map((chunk, index) => ({ chunk, index, score: cosine(query, chunk.vector) }))
+        .sort((x, y) => y.score - x.score || x.index - y.index)
+        .slice(0, k)
+        .map((entry) => entry.chunk);
+    }
+
+    // Step 1. True if every field in `filter` equals the same field in `meta`.
+    // A field missing from `meta` does not match. An empty filter matches everything.
+    function matchesFilter(meta, filter) {
+      // TODO
+      return false;
+    }
+
+    // Step 2. PRE-filtering: keep only matching chunks FIRST, then take the top k.
+    // Return the ids, best first.
+    function preFilterSearch(chunks, query, filter, k) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. POST-filtering: take the top k FIRST, then drop chunks that fail the filter.
+    // Return the ids, best first. (This can return fewer than k.)
+    function postFilterSearch(chunks, query, filter, k) {
+      // TODO
+      return [];
+    }
+
+    // The toy collection used by the tests (the query is [1, 0]). Keep it: the tests read it.
+    const chunks = [
+      { id: "c1", vector: [1, 0],       meta: { dept: "eng", year: 2024 } },
+      { id: "c2", vector: [0.95, 0.1],  meta: { dept: "eng", year: 2023 } },
+      { id: "c3", vector: [0.9, 0.2],   meta: { dept: "eng", year: 2024 } },
+      { id: "c4", vector: [0.5, 0.5],   meta: { dept: "hr",  year: 2024 } },
+      { id: "c5", vector: [0.2, 0.9],   meta: { dept: "hr",  year: 2023 } },
+      { id: "c6", vector: [0, 1],       meta: { dept: "hr",  year: 2024 } }
+    ];
+    console.log(topKBySimilarity(chunks, [1, 0], 3).map((c) => c.id));
+  solution_code: |
+    const chunks = [
+      { id: "c1", vector: [1, 0],       meta: { dept: "eng", year: 2024 } },
+      { id: "c2", vector: [0.95, 0.1],  meta: { dept: "eng", year: 2023 } },
+      { id: "c3", vector: [0.9, 0.2],   meta: { dept: "eng", year: 2024 } },
+      { id: "c4", vector: [0.5, 0.5],   meta: { dept: "hr",  year: 2024 } },
+      { id: "c5", vector: [0.2, 0.9],   meta: { dept: "hr",  year: 2023 } },
+      { id: "c6", vector: [0, 1],       meta: { dept: "hr",  year: 2024 } }
+    ];
+
+    function topKBySimilarity(chunks, query, k) {
+      const cosine = (a, b) => {
+        const dot = a[0] * b[0] + a[1] * b[1];
+        const len = Math.hypot(a[0], a[1]) * Math.hypot(b[0], b[1]);
+        return len === 0 ? 0 : dot / len;
+      };
+      return chunks
+        .map((chunk, index) => ({ chunk, index, score: cosine(query, chunk.vector) }))
+        .sort((x, y) => y.score - x.score || x.index - y.index)
+        .slice(0, k)
+        .map((entry) => entry.chunk);
+    }
+
+    function matchesFilter(meta, filter) {
+      return Object.keys(filter).every(
+        (key) => Object.prototype.hasOwnProperty.call(meta, key) && meta[key] === filter[key]
+      );
+    }
+
+    function preFilterSearch(chunks, query, filter, k) {
+      const allowed = chunks.filter((chunk) => matchesFilter(chunk.meta, filter));
+      return topKBySimilarity(allowed, query, k).map((chunk) => chunk.id);
+    }
+
+    function postFilterSearch(chunks, query, filter, k) {
+      return topKBySimilarity(chunks, query, k)
+        .filter((chunk) => matchesFilter(chunk.meta, filter))
+        .map((chunk) => chunk.id);
+    }
+  tests:
+    - name: "matchesFilter is true when every field matches"
+      expr: 'matchesFilter({dept: "hr", year: 2024}, {dept: "hr", year: 2024})'
+      expected: true
+    - name: "matchesFilter is false when one field differs"
+      expr: 'matchesFilter({dept: "hr", year: 2023}, {dept: "hr", year: 2024})'
+      expected: false
+    - name: "matchesFilter treats an empty filter as match-all"
+      expr: 'matchesFilter({dept: "hr"}, {})'
+      expected: true
+    - name: "matchesFilter is false for a field the chunk does not have"
+      expr: 'matchesFilter({dept: "hr"}, {team: "x"})'
+      expected: false
+    - name: "pre-filtering still returns k results when enough chunks match"
+      expr: 'preFilterSearch(chunks, [1, 0], {dept: "hr"}, 3)'
+      expected: ["c4", "c5", "c6"]
+    - name: "post-filtering can return nothing when the top k all fail the filter"
+      expr: 'postFilterSearch(chunks, [1, 0], {dept: "hr"}, 3)'
+      expected: []
+    - name: "pre-filtering with two fields finds both matches"
+      expr: 'preFilterSearch(chunks, [1, 0], {dept: "eng", year: 2024}, 2)'
+      expected: ["c1", "c3"]
+    - name: "post-filtering with two fields loses a slot to a non-matching chunk"
+      expr: 'postFilterSearch(chunks, [1, 0], {dept: "eng", year: 2024}, 2)'
+      expected: ["c1"]
+    - name: "pre-filtering returns fewer than k only when fewer chunks match"
+      expr: 'preFilterSearch(chunks, [1, 0], {dept: "hr", year: 2023}, 3)'
+      expected: ["c5"]
+  hints:
+    - "`matchesFilter`: loop over the keys of the filter (`Object.keys(filter)`) and require that each one is present in `meta` and equal. `Array.prototype.every` is a good fit, and it returns true for an empty list of keys."
+    - "The only difference between the two searches is the ORDER of two steps: pre-filter = filter, then take the top k; post-filter = take the top k, then filter."
+    - "The provided `topKBySimilarity(chunks, query, k)` returns chunk objects, not ids. For pre-filtering, first `chunks.filter((c) => matchesFilter(c.meta, filter))`, pass the result to `topKBySimilarity`, then `.map((c) => c.id)`."
+    - "Pre: `topKBySimilarity(chunks.filter((c) => matchesFilter(c.meta, filter)), query, k).map((c) => c.id)`. Post: `topKBySimilarity(chunks, query, k).filter((c) => matchesFilter(c.meta, filter)).map((c) => c.id)`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Embeddings capture meaning, but they cannot reliably express constraints such as "only HR documents" or "only from 2024". A **metadata filter** enforces such constraints.
+        This exercise shows that *when* the filter runs matters: you will implement both orders and watch them disagree.
+    - title: "Background: pre-filtering vs post-filtering"
+      body_md: |
+        Qdrant's documentation describes the two traditional orders:
+
+        - **Post-filtering** runs the vector search first, then drops results that fail the filter. If many of the top results fail, you get fewer results than you asked for.
+        - **Pre-filtering** applies the filter first, then compares the query with the points that remain. Results are exact, but scoring every match can be expensive when many points pass the filter.
+
+        Qdrant itself filters *during* the search so you do not have to choose; the real system is far more sophisticated than this exercise.
+        Here you only need the two simple versions, to see the failure mode of post-filtering with your own eyes.
+        **Simplification:** in this lab a filter is a set of **equality** conditions that must **all** hold (like Qdrant's `must` clause with exact matches). Qdrant also supports ranges, `should` (OR) and `must_not`, which are left out here.
+    - title: "Approach"
+      body_md: |
+        1. **`matchesFilter`**: every key in the filter must exist in the chunk's metadata with an equal value.
+        2. **`preFilterSearch`**: filter the chunks, then call the provided `topKBySimilarity`.
+        3. **`postFilterSearch`**: call `topKBySimilarity` on all chunks, then filter the result.
+
+        Study the toy data: the query `[1, 0]` is closest to the three `eng` chunks, while the `hr` chunks are farther away. Asking for the top 3 `hr` chunks therefore gives three results with pre-filtering and *none* with post-filtering.
+        Both functions return ids so the tests can compare lists easily.
+
+steps: []

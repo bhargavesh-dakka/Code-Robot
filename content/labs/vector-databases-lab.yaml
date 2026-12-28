@@ -1,0 +1,143 @@
+id: vector-databases-lab
+title: "A brute-force vector store"
+concept_id: vector-databases
+intro_md: |
+  Under the hood, every vector database answers one question: which stored vectors are closest to this query vector? You will build the simplest possible version, an in-memory store with **add** and **top-k search**, in the sandbox on the right (plain JavaScript, run only in your browser).
+  This brute-force scan is the exact baseline that real systems try to approximate with indexes. The vectors are **toy 2-number vectors**, not real embeddings.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`createStore`**, **`upsert`**, **`search`** and **`payloadOf`**: a tiny store of points (id, vector, payload) with exact top-k search.
+    Press **Check answer** to run the tests; press **Run** to experiment with `console.log`.
+  starter_code: |
+    // A toy in-memory vector store. Each point has an id, a vector and a payload (metadata).
+
+    // Provided for you: cosine similarity between two vectors (0 if either has length 0).
+    function cosine(a, b) {
+      let dot = 0, la = 0, lb = 0;
+      for (let i = 0; i < a.length; i++) {
+        dot += a[i] * b[i];
+        la += a[i] * a[i];
+        lb += b[i] * b[i];
+      }
+      return la === 0 || lb === 0 ? 0 : dot / Math.sqrt(la * lb);
+    }
+
+    // Step 1. A new, empty store.
+    function createStore() {
+      return [];
+    }
+
+    // Step 2. Add a point {id, vector, payload}. If a point with this id already exists,
+    // REPLACE it in place (an "upsert"). Return the store.
+    function upsert(store, id, vector, payload) {
+      // TODO
+    }
+
+    // Step 3. Return the ids of the k points most similar to `query` (cosine), best first.
+    // Equal scores keep insertion order. If k is larger than the store, return everything.
+    function search(store, query, k) {
+      // TODO
+      return [];
+    }
+
+    // Step 4. Return the payload stored for an id, or null if there is no such point.
+    function payloadOf(store, id) {
+      // TODO
+      return null;
+    }
+
+    // Try it out:
+    const store = createStore();
+    upsert(store, "cat", [1, 0.1], { topic: "pets" });
+    console.log(search(store, [1, 0], 3));
+  solution_code: |
+    function cosine(a, b) {
+      let dot = 0, la = 0, lb = 0;
+      for (let i = 0; i < a.length; i++) {
+        dot += a[i] * b[i];
+        la += a[i] * a[i];
+        lb += b[i] * b[i];
+      }
+      return la === 0 || lb === 0 ? 0 : dot / Math.sqrt(la * lb);
+    }
+
+    function createStore() {
+      return [];
+    }
+
+    function upsert(store, id, vector, payload) {
+      const point = { id, vector, payload };
+      const existing = store.findIndex((p) => p.id === id);
+      if (existing === -1) store.push(point);
+      else store[existing] = point;
+      return store;
+    }
+
+    function search(store, query, k) {
+      return store
+        .map((p, index) => ({ id: p.id, index, score: cosine(query, p.vector) }))
+        .sort((x, y) => y.score - x.score || x.index - y.index)
+        .slice(0, Math.max(0, k))
+        .map((entry) => entry.id);
+    }
+
+    function payloadOf(store, id) {
+      const point = store.find((p) => p.id === id);
+      return point ? point.payload : null;
+    }
+  tests:
+    - name: "search returns the k nearest points, best first"
+      expr: '(() => { const s = createStore(); upsert(s, "cat", [1, 0.1], {}); upsert(s, "car", [0, 1], {}); upsert(s, "dog", [1, 0.3], {}); return search(s, [1, 0], 2); })()'
+      expected: ["cat", "dog"]
+    - name: "search returns everything when k is larger than the store"
+      expr: '(() => { const s = createStore(); upsert(s, "a", [1, 0], {}); upsert(s, "b", [0, 1], {}); return search(s, [1, 0], 10); })()'
+      expected: ["a", "b"]
+    - name: "search with k = 0 returns an empty list"
+      expr: '(() => { const s = createStore(); upsert(s, "a", [1, 0], {}); return search(s, [1, 0], 0); })()'
+      expected: []
+    - name: "search on an empty store returns an empty list"
+      expr: 'search(createStore(), [1, 0], 3)'
+      expected: []
+    - name: "upsert replaces a point with the same id instead of duplicating it"
+      expr: '(() => { const s = createStore(); upsert(s, "a", [1, 0], {}); upsert(s, "a", [0, 1], {}); return search(s, [0, 1], 5); })()'
+      expected: ["a"]
+    - name: "upsert makes the new vector the one that is searched"
+      expr: '(() => { const s = createStore(); upsert(s, "a", [1, 0], {}); upsert(s, "b", [0.9, 0.1], {}); upsert(s, "a", [0, 1], {}); return search(s, [1, 0], 2); })()'
+      expected: ["b", "a"]
+    - name: "equal scores keep insertion order"
+      expr: '(() => { const s = createStore(); upsert(s, "first", [1, 0], {}); upsert(s, "second", [2, 0], {}); return search(s, [1, 0], 2); })()'
+      expected: ["first", "second"]
+    - name: "payloadOf returns the stored metadata"
+      expr: '(() => { const s = createStore(); upsert(s, "c1", [1, 0], {source: "hr.pdf", page: 3}); return payloadOf(s, "c1"); })()'
+      expected: {source: "hr.pdf", page: 3}
+    - name: "payloadOf returns null for an unknown id"
+      expr: 'payloadOf(createStore(), "nope")'
+      expected: null
+  hints:
+    - "Keep the store as a plain array of `{id, vector, payload}` objects. `upsert` must first look for an existing id: `store.findIndex((p) => p.id === id)` gives -1 when there is none."
+    - "If the id is new, `push` the point. Otherwise assign `store[existing] = point` so the position stays the same. Do not forget to `return store`."
+    - "`search` is brute force: score every point with `cosine(query, p.vector)`, sort by score from high to low, cut the list to `k`, then return just the ids. Remember each point's original index so that ties keep insertion order."
+    - "`search` body: `store.map((p, index) => ({ id: p.id, index, score: cosine(query, p.vector) })).sort((x, y) => y.score - x.score || x.index - y.index).slice(0, Math.max(0, k)).map((e) => e.id)`. `payloadOf`: `find` the point and return its payload, or null."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A **vector database** stores embeddings and quickly returns the stored vectors nearest to a query vector. Every system has the same contract: you **add points**, then ask for the **top K** nearest.
+        You will implement that contract with the simplest possible algorithm, so you can see what the fancy indexes later try to speed up.
+    - title: "Background: points, top-K and exact search"
+      body_md: |
+        In Qdrant's documentation, a **point** has an ID, a vector and an optional **payload** (extra metadata such as the source file). Your store keeps the same three fields.
+        Asking for the **Top-K** means: compare the query vector with the stored vectors and return the K closest matches.
+
+        Comparing against *every* stored vector is called **exact** (or brute-force) search. It always finds the true nearest points but its cost grows with the number of vectors.
+        Approximate indexes such as HNSW skip most of the comparisons and accept that they may miss a few true neighbours. pgvector's README states the same trade-off: with no index it performs exact search with perfect recall, and adding an approximate index trades some recall for speed.
+    - title: "Approach"
+      body_md: |
+        1. **`upsert`**: "update or insert". Find an existing point with the same id and replace it, otherwise append. Without this, adding an updated chunk would leave a stale duplicate behind.
+        2. **`search`**: score every point with the provided `cosine`, order by score (highest first), keep the first `k`. Never read past the end of the list, and treat `k = 0` as an empty result.
+        3. **`payloadOf`**: look a point up by id and return its metadata, or `null`.
+
+        The tests build their stores inside small functions, so each test starts from an empty store.
+        This is a teaching simulation: a real database also persists data, handles many users, and uses an index when the collection is large.
+
+steps: []

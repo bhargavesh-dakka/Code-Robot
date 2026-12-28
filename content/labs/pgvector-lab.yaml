@@ -1,0 +1,147 @@
+id: pgvector-lab
+title: "pgvector distance operators"
+concept_id: pgvector
+intro_md: |
+  pgvector adds three everyday operators to Postgres: `<->`, `<#>` and `<=>`. In the sandbox on the right you will re-implement what each one **computes** and how `ORDER BY embedding <op> query LIMIT n` uses it. Plain JavaScript, run only in your browser.
+  This is a simulation of the operators' meaning on **tiny 3-number vectors**. It is not Postgres, and it has no index, so it always scans every row, like pgvector's exact search.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`l2Distance`**, **`negativeInnerProduct`**, **`cosineDistance`** and **`orderBy`**.
+    Press **Check answer** to run the tests; press **Run** to experiment with `console.log`.
+  starter_code: |
+    // pgvector's three main operators, re-implemented on plain arrays.
+    //   <->  L2 (Euclidean) distance
+    //   <#>  NEGATIVE inner product
+    //   <=>  cosine distance  (= 1 - cosine similarity)
+
+    // L2 distance: square root of the sum of squared differences.
+    function l2Distance(a, b) {
+      // TODO
+      return 0;
+    }
+
+    // Negative inner product: -(a1*b1 + a2*b2 + ...)
+    function negativeInnerProduct(a, b) {
+      // TODO
+      return 0;
+    }
+
+    // Cosine distance: 1 - cosine similarity.
+    // (Assume neither vector is all zeros.)
+    function cosineDistance(a, b) {
+      // TODO
+      return 0;
+    }
+
+    // Like:  SELECT id FROM items ORDER BY embedding <op> query LIMIT limit;
+    // `rows` is a list of {id, embedding}; `op` is "<->", "<#>" or "<=>".
+    // Smallest distance first (ascending). Equal distances keep their original order.
+    function orderBy(rows, query, op, limit) {
+      // TODO
+      return [];
+    }
+
+    // The example from the pgvector README: rows [1,2,3] and [4,5,6], query [3,1,2].
+    console.log(l2Distance([1, 2, 3], [3, 1, 2]));
+  solution_code: |
+    function l2Distance(a, b) {
+      let sum = 0;
+      for (let i = 0; i < a.length; i++) sum += (a[i] - b[i]) ** 2;
+      return Math.sqrt(sum);
+    }
+
+    function negativeInnerProduct(a, b) {
+      let sum = 0;
+      for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
+      return -sum;
+    }
+
+    function cosineDistance(a, b) {
+      let dot = 0, la = 0, lb = 0;
+      for (let i = 0; i < a.length; i++) {
+        dot += a[i] * b[i];
+        la += a[i] * a[i];
+        lb += b[i] * b[i];
+      }
+      return 1 - dot / Math.sqrt(la * lb);
+    }
+
+    function orderBy(rows, query, op, limit) {
+      const distanceFor = { "<->": l2Distance, "<#>": negativeInnerProduct, "<=>": cosineDistance }[op];
+      if (!distanceFor) throw new Error("unknown operator: " + op);
+      return rows
+        .map((row, index) => ({ id: row.id, index, d: distanceFor(row.embedding, query) }))
+        .sort((x, y) => x.d - y.d || x.index - y.index)
+        .slice(0, Math.max(0, limit))
+        .map((entry) => entry.id);
+    }
+  tests:
+    - name: "l2Distance matches the README example"
+      expr: 'l2Distance([1, 2, 3], [3, 1, 2])'
+      expected: 2.449489742783178
+    - name: "negativeInnerProduct is the inner product with the sign flipped"
+      expr: 'negativeInnerProduct([4, 5, 6], [3, 1, 2])'
+      expected: -29
+    - name: "cosineDistance of opposite vectors is 2"
+      expr: 'cosineDistance([1, 0], [-1, 0])'
+      expected: 2
+    - name: "all three operators agree on unit-length vectors"
+      expr: '["<->", "<#>", "<=>"].map((op) => orderBy([{id: "C", embedding: [0, 1]}, {id: "A", embedding: [1, 0]}, {id: "B", embedding: [0.6, 0.8]}], [1, 0], op, 3))'
+      expected: [["A", "B", "C"], ["A", "B", "C"], ["A", "B", "C"]]
+    - name: "cosineDistance of vectors with the same direction is 0 whatever their length"
+      expr: 'cosineDistance([1, 2], [2, 4])'
+      expected: 0
+    - name: "<-> ranks the row closest in straight-line distance first"
+      expr: 'orderBy([{id: "A", embedding: [1, 2, 3]}, {id: "B", embedding: [4, 5, 6]}], [3, 1, 2], "<->", 2)'
+      expected: ["A", "B"]
+    - name: "<#> ranks the row with the largest inner product first"
+      expr: 'orderBy([{id: "A", embedding: [1, 2, 3]}, {id: "B", embedding: [4, 5, 6]}], [3, 1, 2], "<#>", 2)'
+      expected: ["B", "A"]
+    - name: "<=> ranks the row with the smallest angle first"
+      expr: 'orderBy([{id: "A", embedding: [1, 2, 3]}, {id: "B", embedding: [4, 5, 6]}], [3, 1, 2], "<=>", 2)'
+      expected: ["B", "A"]
+    - name: "LIMIT cuts the list, and a big LIMIT returns every row"
+      expr: '[orderBy([{id: "A", embedding: [1, 2, 3]}, {id: "B", embedding: [4, 5, 6]}], [3, 1, 2], "<#>", 1), orderBy([{id: "A", embedding: [1, 2, 3]}, {id: "B", embedding: [4, 5, 6]}], [3, 1, 2], "<#>", 10)]'
+      expected: [["B"], ["B", "A"]]
+  hints:
+    - "`<->` is L2 distance: the square root of the sum of squared differences, `sqrt((a1-b1)^2 + (a2-b2)^2 + ...)`. `<#>` is the inner product (multiply matching positions, add) with a minus sign in front."
+    - "Cosine distance is `1 - dot / (length(a) * length(b))`. You can compute `dot`, `la` (sum of squares of a) and `lb` in one loop, then use `Math.sqrt(la * lb)` for the product of the lengths."
+    - "For `orderBy`, pick the distance function from the operator, compute one distance per row, sort ascending (smallest first), `slice(0, limit)`, then map to ids. Why ascending for `<#>` too? Because the operator returns the NEGATIVE inner product, so the best match has the smallest (most negative) value."
+    - "`orderBy` body: `const f = { \"<->\": l2Distance, \"<#>\": negativeInnerProduct, \"<=>\": cosineDistance }[op]; return rows.map((row, index) => ({ id: row.id, index, d: f(row.embedding, query) })).sort((x, y) => x.d - y.d || x.index - y.index).slice(0, limit).map((e) => e.id);`"
+  guide:
+    - title: "The goal"
+      body_md: |
+        pgvector lets you write nearest-neighbour search as ordinary SQL:
+
+        ```sql
+        SELECT * FROM items ORDER BY embedding <-> '[3,1,2]' LIMIT 5;
+        ```
+
+        The operator you pick decides what "nearest" means. In this exercise you re-create the three main operators and the `ORDER BY ... LIMIT` step so you can see why different operators can rank the same rows differently.
+    - title: "Background: what each operator returns"
+      body_md: |
+        The pgvector README defines these operators:
+
+        | Operator | Returns |
+        |---|---|
+        | `<->` | L2 (Euclidean) distance |
+        | `<#>` | the **negative** inner product |
+        | `<=>` | cosine distance |
+
+        - Every operator returns something you sort **ascending**: smaller means nearer. The README explains that `<#>` returns the *negative* inner product because Postgres index scans only support ascending order. To get the real inner product, multiply the result by -1.
+        - Cosine **distance** is `1 - cosine similarity`, so the README's recipe for similarity is `1 - (embedding <=> query)`.
+        - For vectors of length 1 (normalized), all three operators give the same ordering; the README recommends inner product for exact search on such vectors because it is the fastest to compute. For vectors of different lengths they can disagree.
+        - With **no index**, pgvector does exact nearest-neighbour search. An approximate index (HNSW or IVFFlat) is faster but may return slightly different rows; it also has to be built for one specific operator class, such as `vector_cosine_ops` for `<=>`.
+        - pgvector also has `<+>` (L1 distance) and operators for binary vectors; this exercise skips them.
+    - title: "Approach"
+      body_md: |
+        1. **`l2Distance`**: loop over positions, add up the squared differences, take the square root.
+        2. **`negativeInnerProduct`**: the sum of products, negated.
+        3. **`cosineDistance`**: `1 - dot / (length(a) * length(b))`. Zero vectors are left out here because they have no direction.
+        4. **`orderBy`**: choose the function for `op`, compute one distance per row, sort ascending, cut at `limit`, return ids.
+
+        Use the README example to check yourself: for rows `[1,2,3]` and `[4,5,6]` and query `[3,1,2]`, `<->` prefers the first row (it is closer in space), while `<#>` and `<=>` prefer the second (it has the larger inner product and the smaller angle). Same data, different question, different answer.
+        The sort keeps the original order for equal distances so that the tests are predictable. That is this exercise's choice, not something taken from pgvector's documentation.
+
+steps: []

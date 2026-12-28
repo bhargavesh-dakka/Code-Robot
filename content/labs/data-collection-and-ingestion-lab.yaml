@@ -1,0 +1,157 @@
+id: data-collection-and-ingestion-lab
+title: "Clean, deduplicate and re-sync your documents"
+concept_id: data-collection-and-ingestion
+intro_md: |
+  A RAG system can only be as good and as fresh as the documents you put into it. In this lab you write three small ingestion steps: **clean** the text, **drop duplicates** while **attaching source metadata**, and **plan a re-ingestion** so a changed file replaces its old content and a deleted file disappears.
+  The records are tiny toy objects, not real files, so the logic stays easy to see. Your JavaScript runs in your browser only, and nothing is fetched from anywhere.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`normalizeText`**, **`ingest`** and **`planReingest`**.
+    Press **Run** to see your `console.log` output, and **Check answer** to run the tests.
+  starter_code: |
+    // A record looks like { id: "hr/leave.md", text: "...", modified: "2026-03-01" }.
+    // `id` is the file's stable path; `modified` may be missing.
+
+    // Step 1. Clean whitespace: collapse every run of spaces, tabs and newlines into ONE space, and trim both ends.
+    // normalizeText("  Refund   policy\n\nv2 ") -> "Refund policy v2"
+    function normalizeText(text) {
+      // TODO
+      return "";
+    }
+
+    // Step 2. Turn records into documents, in the original order.
+    // - Clean each text with normalizeText.
+    // - Skip a record whose cleaned text is empty.
+    // - Skip a record whose cleaned text equals an EARLIER kept record's text when compared lowercase
+    //   (keep the first one, and keep its original capitalisation).
+    // - Each kept document is { id, text, metadata: { source, modified } },
+    //   where source is the record's id and modified is the record's modified value, or null if it is missing.
+    function ingest(records) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Plan a re-sync.
+    // `stored` maps id -> modified for what is already in the store, e.g. { "a.md": "2026-01-01" }.
+    // `incoming` is a list of { id, modified } from a fresh scan of the sources.
+    // Return { add, replace, remove }, each a list of ids:
+    //   add     - ids in incoming that are not in stored (in incoming order)
+    //   replace - ids in both whose modified value differs (in incoming order)
+    //   remove  - ids in stored that are no longer in incoming (in the order of stored's keys)
+    function planReingest(stored, incoming) {
+      // TODO
+      return { add: [], replace: [], remove: [] };
+    }
+
+    // Try it out:
+    console.log(normalizeText("  Refund   policy\n\nv2 "));
+  solution_code: |
+    function normalizeText(text) {
+      return text.replace(/\s+/g, " ").trim();
+    }
+
+    function ingest(records) {
+      const seen = new Set();
+      const documents = [];
+      for (const record of records) {
+        const text = normalizeText(record.text);
+        if (text === "") continue;
+        const key = text.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        documents.push({
+          id: record.id,
+          text,
+          metadata: {
+            source: record.id,
+            modified: record.modified === undefined ? null : record.modified,
+          },
+        });
+      }
+      return documents;
+    }
+
+    function planReingest(stored, incoming) {
+      const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+      const incomingIds = new Set(incoming.map((record) => record.id));
+      return {
+        add: incoming.filter((record) => !has(stored, record.id)).map((record) => record.id),
+        replace: incoming
+          .filter((record) => has(stored, record.id) && stored[record.id] !== record.modified)
+          .map((record) => record.id),
+        remove: Object.keys(stored).filter((id) => !incomingIds.has(id)),
+      };
+    }
+  tests:
+    - name: "normalizeText collapses whitespace runs and trims, and a blank text becomes empty"
+      expr: '["  Refund   policy\n\nv2\t ", "   \n "].map(normalizeText)'
+      expected: ["Refund policy v2", ""]
+    - name: "ingest cleans the text and attaches source and modified metadata (null when missing)"
+      expr: 'ingest([{id: "hr/leave.md", text: "  Annual   leave  ", modified: "2026-03-01"}, {id: "wiki/faq.md", text: "Ask IT."}])'
+      expected:
+        - {id: "hr/leave.md", text: "Annual leave", metadata: {source: "hr/leave.md", modified: "2026-03-01"}}
+        - {id: "wiki/faq.md", text: "Ask IT.", metadata: {source: "wiki/faq.md", modified: null}}
+    - name: "ingest drops later duplicates ignoring case and spacing, and keeps the first one as written"
+      expr: 'ingest([{id: "a.md", text: "Hello World"}, {id: "b.md", text: "hello   world"}, {id: "c.md", text: "Other"}]).map((d) => d.id + ":" + d.text)'
+      expected: ["a.md:Hello World", "c.md:Other"]
+    - name: "ingest returns an empty list when every record is blank"
+      expr: 'ingest([{id: "x.md", text: "   \n "}, {id: "y.md", text: ""}])'
+      expected: []
+    - name: "planReingest adds an id that is not stored, even one named like an object method"
+      expr: 'planReingest({}, [{id: "a.md", modified: "1"}, {id: "constructor", modified: "1"}])'
+      expected: {add: ["a.md", "constructor"], replace: [], remove: []}
+    - name: "planReingest replaces a file whose modified value changed"
+      expr: 'planReingest({"a.md": "1", "b.md": "1"}, [{id: "a.md", modified: "2"}, {id: "b.md", modified: "1"}])'
+      expected: {add: [], replace: ["a.md"], remove: []}
+    - name: "planReingest removes a stored file that is gone from the sources"
+      expr: 'planReingest({"a.md": "1", "gone.md": "1"}, [{id: "a.md", modified: "1"}])'
+      expected: {add: [], replace: [], remove: ["gone.md"]}
+    - name: "planReingest plans nothing when nothing changed"
+      expr: 'planReingest({"a.md": "1"}, [{id: "a.md", modified: "1"}])'
+      expected: {add: [], replace: [], remove: []}
+  hints:
+    - "For `normalizeText`, a regular expression does the work: `text.replace(/\\s+/g, \" \")` turns every whitespace run into one space, and `.trim()` removes the ends."
+    - "For `ingest`, keep a `Set` of keys you have already seen. The key is the cleaned text in lowercase. Loop over the records; `continue` when the text is empty or the key is already in the set; otherwise add the key and push the document. Compare `modified` to `undefined` to get `null`."
+    - "For `planReingest`, three filters over two lists. Beware `id in stored`: names such as `constructor` exist on every object. Use `Object.prototype.hasOwnProperty.call(stored, id)`. For `remove`, loop over `Object.keys(stored)` and keep the ids that are missing from a `Set` of the incoming ids."
+    - "Shape of `planReingest`: `add` = incoming where NOT in stored; `replace` = incoming where in stored AND `stored[id] !== modified`; `remove` = `Object.keys(stored).filter((id) => !incomingIds.has(id))`. Return `{ add, replace, remove }` with ids only (use `.map((r) => r.id)`)."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Ingestion is where RAG quality is decided first. You will build three pieces that real pipelines also need:
+
+        1. **`normalizeText`** removes layout noise from text.
+        2. **`ingest`** keeps one copy of each text and records **where it came from** (provenance).
+        3. **`planReingest`** decides what to add, replace and delete when your sources change, so the store never keeps stale content.
+    - title: "Background: why these steps exist"
+      body_md: |
+        The original RAG paper separates a model's built-in knowledge from an external, searchable memory, and shows that the external part can be swapped to update what the system knows, without retraining the model. That makes the **store** the thing you must keep correct.
+
+        Two things go wrong if you do not:
+
+        - **Noise and duplicates.** Extra whitespace, and the same text arriving from several files, make chunks repeat in search results.
+        - **Stale content.** If an updated policy is simply *added*, the old version stays in the store and can be retrieved and quoted.
+
+        Parsing tools such as Unstructured record metadata like the file name and the last-modified date for exactly this reason: so you can show a source next to an answer and know what to refresh. Cleaning helpers such as removing extra whitespace are also part of that library's toolkit.
+    - title: "Approach"
+      body_md: |
+        **`normalizeText`**: one regular expression for whitespace, then trim.
+
+        **`ingest`**: think of it as a filter with memory. For each record, in order: clean it; if it is empty, skip it; compute a **content key** (the cleaned text in lowercase); if the key was already seen, skip it; otherwise remember the key and emit `{ id, text, metadata: { source, modified } }`. Because you keep the first copy, the order of your input decides which source "wins".
+
+        **`planReingest`**: compare two views of the world, what is **stored** and what a fresh scan **found**.
+
+        ```text
+        in found, not in stored        -> add
+        in both, modified differs      -> replace (delete its old chunks, add new ones)
+        in stored, not in found        -> remove
+        ```
+
+        Replacing means the old chunks for that id must go, not stay alongside the new ones.
+    - title: "Simplifications to remember"
+      body_md: |
+        - Real records are files, web pages and database rows that must be **parsed** first. This lab starts from text that is already extracted.
+        - Your content key is an exact match after lowercasing and whitespace cleanup. Near-duplicates (a reworded paragraph) are not caught, and lowercasing can wrongly merge texts that differ only in case (for example an acronym).
+        - Comparing a `modified` value is one way to detect change. Other systems compare content hashes or version numbers. The idea is the same: a stable id per source, and a rule for "this changed".
+
+steps: []

@@ -1,0 +1,119 @@
+id: free-llm-apis-lab
+title: "Stay under a rate limit and back off politely"
+concept_id: free-llm-apis
+intro_md: |
+  Free tiers come with **rate limits**, and your code will eventually hit one. In this lab you write the three small decisions every well-behaved API client makes: *may I send a request now?*, *how long should I wait before retrying?*, and *is this error worth retrying at all?*
+  Time is **passed in as numbers** (milliseconds), so everything is deterministic. The limits in the tests are made-up toy numbers: **never copy them as a real provider's limits**, because real free-tier limits and terms change and must be checked at the provider. Your JavaScript runs in your browser only, and no API is called.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`allowRequest`**, **`retryDelay`** and **`shouldRetry`**.
+    Press **Run** to see your `console.log` output, and **Check answer** to run the tests.
+  starter_code: |
+    // All times are in milliseconds and are passed in; do not read a clock.
+
+    // Step 1. Sliding-window rate limiter.
+    // `timestamps` holds the times of requests you already sent. A request counts toward the
+    // limit while it is LESS than windowMs old (now - t < windowMs).
+    // Return true if another request may be sent now, i.e. fewer than `limit` requests are still in the window.
+    function allowRequest(timestamps, now, limit, windowMs) {
+      // TODO
+      return false;
+    }
+
+    // Step 2. How long to wait before retry number `attempt` (0 for the first retry).
+    // - If the server told you how long to wait (retryAfterMs is not null), wait exactly that long.
+    // - Otherwise use capped exponential backoff: baseMs * 2^attempt, but never more than capMs.
+    function retryDelay(attempt, retryAfterMs, baseMs, capMs) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. Decide whether to retry after a failed call.
+    // `attempt` is how many retries you have ALREADY made. Retry only while attempt < maxAttempts,
+    // and only for 429 (rate limited) or any 5xx status (server trouble).
+    // Other client errors (400, 401, 403, 404, ...) will not succeed if you just repeat them.
+    function shouldRetry(status, attempt, maxAttempts) {
+      // TODO
+      return false;
+    }
+
+    // Try it out:
+    console.log([0, 1, 2, 3].map((a) => retryDelay(a, null, 500, 10000)));
+  solution_code: |
+    function allowRequest(timestamps, now, limit, windowMs) {
+      const inWindow = timestamps.filter((t) => now - t < windowMs);
+      return inWindow.length < limit;
+    }
+
+    function retryDelay(attempt, retryAfterMs, baseMs, capMs) {
+      if (retryAfterMs !== null && retryAfterMs !== undefined) return retryAfterMs;
+      return Math.min(capMs, baseMs * 2 ** attempt);
+    }
+
+    function shouldRetry(status, attempt, maxAttempts) {
+      if (attempt >= maxAttempts) return false;
+      return status === 429 || status >= 500;
+    }
+  tests:
+    - name: "allowRequest allows a request when nothing was sent yet"
+      expr: 'allowRequest([], 1000, 3, 60000)'
+      expected: true
+    - name: "allowRequest blocks when the window already holds the limit"
+      expr: 'allowRequest([100, 200, 300], 1000, 3, 60000)'
+      expected: false
+    - name: "allowRequest stops counting a request exactly windowMs old, but counts one a moment younger"
+      expr: '[allowRequest([0, 30000, 45000], 60000, 3, 60000), allowRequest([1, 30000, 45000], 60000, 3, 60000)]'
+      expected: [true, false]
+    - name: "retryDelay doubles the delay on each attempt"
+      expr: '[0, 1, 2].map((a) => retryDelay(a, null, 500, 10000))'
+      expected: [500, 1000, 2000]
+    - name: "retryDelay never exceeds the cap"
+      expr: '[3, 4, 5].map((a) => retryDelay(a, null, 500, 10000))'
+      expected: [4000, 8000, 10000]
+    - name: "retryDelay obeys a delay the server asked for, even over the cap"
+      expr: '[retryDelay(0, 7000, 500, 10000), retryDelay(5, 20000, 500, 10000)]'
+      expected: [7000, 20000]
+    - name: "shouldRetry retries 429 and server errors while attempts remain"
+      expr: '[429, 500, 503].map((s) => shouldRetry(s, 0, 3))'
+      expected: [true, true, true]
+    - name: "shouldRetry never retries other client errors"
+      expr: '[400, 401, 404].map((s) => shouldRetry(s, 0, 3))'
+      expected: [false, false, false]
+    - name: "shouldRetry stops once the attempts are used up"
+      expr: '[shouldRetry(429, 2, 3), shouldRetry(429, 3, 3)]'
+      expected: [true, false]
+  hints:
+    - "For `allowRequest`, first keep only the timestamps that still count: `timestamps.filter((t) => now - t < windowMs)`. Then compare how many are left with `limit`."
+    - "For `retryDelay`, check `retryAfterMs` first. Use `retryAfterMs !== null` (and watch out for `undefined`). For the backoff, the delay for attempt `n` is `baseMs * 2 ** n`; wrap it in `Math.min(capMs, ...)`."
+    - "For `shouldRetry`, return `false` early when `attempt >= maxAttempts`. After that only two kinds of status are worth another try: exactly `429`, or any status `>= 500`."
+    - "Whole solution shape: `allowRequest` = `inWindow.length < limit`; `retryDelay` = server value if present, else `Math.min(capMs, baseMs * 2 ** attempt)`; `shouldRetry` = `attempt < maxAttempts && (status === 429 || status >= 500)`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A free tier is a shared, limited resource, and your program is expected to respect that. You will build the three decisions behind a polite client:
+
+        1. **`allowRequest`**: a *sliding-window* rate limiter that tells you whether you may send now.
+        2. **`retryDelay`**: how long to wait before trying again after a failure.
+        3. **`shouldRetry`**: whether a failure is worth retrying at all.
+
+        Together they implement the advice from the lesson: slow down, wait, retry sensibly, and give up on errors that cannot fix themselves.
+    - title: "Background: limits, 429 and backoff"
+      body_md: |
+        Providers cap usage along several dimensions at once, such as **requests per minute**, **tokens per minute** and **requests per day**. Provider docs say that exceeding *any one* of them triggers a rate-limit error. For example, one provider's docs note that with a limit of 20 requests per minute, a 21st request within a minute fails even if token limits are untouched. The usual HTTP status for this is **429**.
+
+        When a call fails, retrying immediately can make things worse. The standard remedy is **exponential backoff**: wait a little, and double the wait after every failure, with a **cap** so waits do not grow forever. Providers may also tell you exactly how long to wait (for example in a `Retry-After` response header), and if they do, you should follow it. Not every error is worth retrying: client errors such as 400 or 401 will fail again unchanged, while 429 and server errors (5xx) may succeed later.
+
+        **Simplifications in this lab.** Real providers may count limits in different ways (fixed windows, token buckets, per-project scopes), and their numbers change, so check your provider's own rate-limit page and dashboard. Production backoff also adds **jitter** (a random extra delay, so many clients do not all retry at the same instant). Jitter needs randomness, which the sandbox forbids, so it is left out here.
+    - title: "Approach"
+      body_md: |
+        **`allowRequest`**: decide which earlier requests still count. A request counts while `now - t < windowMs`; at exactly `windowMs` old it has left the window. If the number that still count is below `limit`, you may send.
+
+        **`retryDelay`**: two cases. If the server gave you a wait time, use it as is. Otherwise compute `baseMs * 2^attempt` and clamp it to `capMs`. With base 500 ms the waits go 500, 1000, 2000, 4000 and so on until the cap bites.
+
+        **`shouldRetry`**: check the budget first (you have already made `attempt` retries, and you stop at `maxAttempts`), then the status: `429` or `>= 500` means "try again later"; everything else means "fix the request".
+    - title: "Where to check the real numbers"
+      body_md: |
+        Free-tier limits, the models that are included, and the data-use terms are the provider's to change. Before you build on a free tier, open the provider's **rate-limit page**, **pricing page** and **terms**, and look at your own account's limits in its dashboard. Note the date you checked. Treat every number in these tests as made up for practice.
+
+steps: []

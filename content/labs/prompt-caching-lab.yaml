@@ -1,0 +1,122 @@
+id: prompt-caching-lab
+title: "Find the cacheable prefix"
+concept_id: prompt-caching
+intro_md: |
+  Prompt caching reuses work on an identical **prefix** of earlier requests. In the sandbox you will simulate that matching on toy "tokens" (short strings, not real model tokens): find how many leading tokens two requests share, work out how much of each request in a series could be a cache hit, and compute the overall hit rate.
+  The sandbox runs your JavaScript in your browser only. It is a simplified simulation, not a real provider cache.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`sharedPrefixLength`**, **`cacheReport`** and **`hitRate`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // A toy prompt cache. A request is an array of string "tokens".
+
+    // Step 1. Count how many tokens at the START of a and b are equal, in order.
+    // Stop at the first difference. sharedPrefixLength(["a","b","x"], ["a","b","y"]) -> 2
+    function sharedPrefixLength(a, b) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. For each request, work out how many tokens could be reused from the cache.
+    // Request i can reuse the LONGEST prefix it shares with any EARLIER request (j < i),
+    // but only if that shared length is at least minTokens; otherwise nothing is reused.
+    // Return one object per request: { cached: <reused tokens>, fresh: <tokens processed from scratch> }
+    function cacheReport(requests, minTokens) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Overall hit rate = all cached tokens / all tokens. An empty report gives 0.
+    function hitRate(report) {
+      // TODO
+      return 0;
+    }
+
+    // Try it out:
+    const requests = [
+      ["sys", "pol", "q1"],
+      ["sys", "pol", "q2"],
+      ["time", "sys", "pol", "q3"],
+    ];
+    console.log(cacheReport(requests, 2));
+  solution_code: |
+    function sharedPrefixLength(a, b) {
+      let n = 0;
+      while (n < a.length && n < b.length && a[n] === b[n]) n++;
+      return n;
+    }
+
+    function cacheReport(requests, minTokens) {
+      return requests.map((request, i) => {
+        let best = 0;
+        for (let j = 0; j < i; j++) {
+          best = Math.max(best, sharedPrefixLength(request, requests[j]));
+        }
+        const cached = best >= minTokens ? best : 0;
+        return { cached, fresh: request.length - cached };
+      });
+    }
+
+    function hitRate(report) {
+      let cached = 0;
+      let total = 0;
+      for (const row of report) {
+        cached += row.cached;
+        total += row.cached + row.fresh;
+      }
+      return total === 0 ? 0 : cached / total;
+    }
+  tests:
+    - name: "sharedPrefixLength stops at the first difference"
+      expr: 'sharedPrefixLength(["a", "b", "x", "d"], ["a", "b", "y", "d"])'
+      expected: 2
+    - name: "sharedPrefixLength handles empty input and a request that is a prefix of another"
+      expr: '[sharedPrefixLength([], ["a"]), sharedPrefixLength(["a", "b"], ["a", "b", "c"])]'
+      expected: [0, 2]
+    - name: "cacheReport: a new first token breaks the match"
+      expr: 'cacheReport([["sys", "pol", "q1"], ["sys", "pol", "q2"], ["time", "sys", "pol", "q3"]], 2)'
+      expected: [{"cached": 0, "fresh": 3}, {"cached": 2, "fresh": 1}, {"cached": 0, "fresh": 4}]
+    - name: "cacheReport ignores shared prefixes shorter than the minimum"
+      expr: 'cacheReport([["sys", "q1"], ["sys", "q2"]], 2)'
+      expected: [{"cached": 0, "fresh": 2}, {"cached": 0, "fresh": 2}]
+    - name: "cacheReport uses the longest match among all earlier requests"
+      expr: 'cacheReport([["a", "b", "c", "d"], ["a", "x"], ["a", "b", "c", "z"]], 1)'
+      expected: [{"cached": 0, "fresh": 4}, {"cached": 1, "fresh": 1}, {"cached": 3, "fresh": 1}]
+    - name: "cacheReport returns an empty list for no requests"
+      expr: 'cacheReport([], 1)'
+      expected: []
+    - name: "hitRate is cached tokens divided by all tokens"
+      expr: 'hitRate([{"cached": 0, "fresh": 3}, {"cached": 2, "fresh": 1}, {"cached": 0, "fresh": 4}])'
+      expected: 0.2
+    - name: "hitRate of an empty report is 0"
+      expr: 'hitRate([])'
+      expected: 0
+  hints:
+    - "For `sharedPrefixLength`: keep a counter `n` starting at 0 and walk forward while both arrays still have a token at position `n` and the two tokens are equal."
+    - "`cacheReport`: for request `i`, compare it with every earlier request `j < i` and keep the largest shared prefix. The first request has nothing earlier, so its best is 0."
+    - "Apply the minimum last: if the best shared length is below `minTokens`, then `cached` is 0 (the whole request is processed fresh). Then `fresh` is the request length minus `cached`."
+    - "`hitRate`: add up `cached` and `cached + fresh` over all rows, then divide, returning 0 when the total is 0 so you never divide by zero."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A provider's prompt cache can skip work only for the **start** of a prompt that is identical to an earlier request. In this exercise you simulate that rule on toy requests so you can see exactly why one changed token near the top costs you the whole benefit.
+
+        You will write three small functions: `sharedPrefixLength`, `cacheReport` and `hitRate`.
+    - title: "Background: how prefix caching decides"
+      body_md: |
+        - The **prefix** is the run of tokens at the beginning of a request.
+        - A **hit** needs an earlier request whose beginning matches. The first difference ends the match; later tokens that happen to be equal do not count.
+        - Providers also set a **minimum cacheable length**: shorter prompts are processed without caching.
+        - On a hit, only the tokens after the matched prefix are processed fresh.
+
+        **Simplifications.** Real caches store entries at breakpoints rather than at every token, entries expire, and a matching prefix does not guarantee a hit because of routing. This lab assumes any token position can match, nothing expires, and a hit always happens when the rule says it can.
+    - title: "Approach: step by step"
+      body_md: |
+        1. **`sharedPrefixLength(a, b)`**: walk both arrays from index 0 until they differ or one ends. The count of equal positions is the answer.
+        2. **`cacheReport(requests, minTokens)`**: for each request, take the best `sharedPrefixLength` against every earlier request (not only the previous one). If it is at least `minTokens`, it is the `cached` count; otherwise `cached` is 0. `fresh` is whatever is left.
+        3. **`hitRate(report)`**: sum `cached` over all rows and divide by the sum of all tokens.
+
+        Use **Run** with the sample requests in the starter. Notice the third request holds the same `sys pol` tokens as the others, yet reuses nothing because its first token is different.
+steps: []

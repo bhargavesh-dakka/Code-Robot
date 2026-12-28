@@ -4,12 +4,12 @@ world: llms
 title: Structured Outputs
 prerequisites: [prompt-engineering]
 difficulty: intermediate
-lab: null
+lab: structured-outputs-lab
 sources:
   - {title: "OpenAI docs: Structured model outputs", url: "https://developers.openai.com/api/docs/guides/structured-outputs"}
   - {title: "Claude docs: Structured outputs", url: "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"}
-  - {title: "Gemini API docs: Prompt design strategies", url: "https://ai.google.dev/gemini-api/docs/prompting-strategies"}
-last_verified: 2026-12-25
+  - {title: "JSON Schema reference: object", url: "https://json-schema.org/understanding-json-schema/reference/object"}
+last_verified: 2026-12-27
 questions:
   - id: q-structured-outputs-1
     type: multiple_choice
@@ -42,15 +42,40 @@ questions:
       - "Adding commas between fields"
     correct: 2
 ---
-**Structured outputs** is a feature where you give the API a **JSON Schema**, a formal description of the fields and types you expect, and the model's answer is constrained to follow it. The result is data your code can parse, not prose you must interpret.
+## What it is
+
+**Structured outputs** is an API feature that makes a model's answer follow a shape you define, so your code receives data instead of prose. You describe the shape in a **JSON Schema**: a standard, machine-readable description of a JSON document (its fields, their types, which fields are required). **JSON** is the plain-text format for objects (`{"name": "Ada"}`), arrays and simple values that almost every programming language can parse.
+
+Two related terms:
+
+- **JSON mode** guarantees only that the output is valid JSON, not that it has the fields you wanted.
+- **Strict tool use** applies the same idea to the arguments a model passes when it calls one of your functions.
 
 ## Why it matters
 
-When code reads a model's answer, one missing field or stray sentence can break the next step. Asking for JSON in the prompt helps, but Claude's docs list "invalid JSON, missing fields, inconsistent types" as problems that can occur even with careful prompting, which is when to use the feature. Google's Gemini docs likewise suggest using the structured output feature for a more complex JSON Schema, not prompt wording alone. Typical uses: extracting data from text, sorting content into categories, and producing reports a program will consume.
+Code that reads a model's answer is brittle. One missing field, a number returned as text, or a friendly sentence around the JSON can crash the next step. Claude's docs list "invalid JSON, missing fields, inconsistent types" as problems that can appear even with careful prompting, and name that as a reason to use the feature. OpenAI describes the benefits as schema adherence, explicit refusals you can detect in code, and simpler prompts that no longer need strongly worded formatting rules.
+
+Without it you write defensive parsing and retry loops for every call. With it you still validate, but failures become rare and well defined.
+
+## When to use it
+
+Reach for structured outputs when a program, not a person, reads the answer:
+
+- extracting fields from text or images (names, dates, amounts);
+- sorting content into a fixed set of categories;
+- producing a report or an API response in a known format;
+- anything where a retry for bad formatting is costly.
+
+You can skip it for free-form chat, drafting or brainstorming, where prose is the goal. OpenAI also separates two uses: use **function calling** when the model should connect to your tools or data, and a structured **response format** when you want the model's reply to the user to have a particular shape.
 
 ## How it works
 
-You describe the structure once, as a schema or a type in your language (for example a Pydantic model in Python), and send it with the request. The provider returns JSON that follows it. Both OpenAI and Claude document a `required` list and `additionalProperties: false` in their examples. Parameter names differ by provider, and only some schema features are supported, so check the docs for your model.
+1. **Describe** the structure once, as a raw JSON Schema or as a type in your language (SDKs accept types such as Pydantic models in Python or Zod schemas in TypeScript and convert them).
+2. **Send** the schema with the request. Parameter names differ by provider, so check the docs for yours.
+3. **Receive** JSON that follows the schema in the response's text.
+4. **Parse and validate.** Parse the text into an object, then check what the schema cannot say.
+
+A schema for a sales lead might be:
 
 ```json
 {
@@ -65,9 +90,46 @@ You describe the structure once, as a schema or a type in your language (for exa
 }
 ```
 
-Input: "John Smith is interested in the Enterprise plan and wants a demo."  
-Output: `{"name": "John Smith", "plan_interest": "Enterprise", "demo_requested": true}`
+`required` and `additionalProperties` matter because plain JSON Schema is permissive: by default, leaving a property out is valid and so is adding extra ones. Both OpenAI's and Claude's examples list every field in `required` and set `additionalProperties` to `false`.
 
-## A common mistake
+## Types and variants
 
-Equating *valid shape* with *correct content*. OpenAI is explicit that your application still has to handle refusals, incomplete responses and API errors, and validate business rules the schema does not express. A well-formed answer can still hold a wrong date or an invented value. Claude's docs add that in rare cases a response may not match the schema, so keep a fallback path. Treat the output as untrusted input: validate it, log failures, and use fields such as enums to narrow what the model can say.
+| Approach | What you get | Weak spot |
+|---|---|---|
+| Ask for JSON in the prompt | Usually JSON | Nothing enforces the format; you parse defensively |
+| JSON mode | Valid JSON | Fields and types can still be wrong |
+| Schema-constrained output | Output that follows your schema | Only a supported subset of JSON Schema works; the content can still be wrong |
+| Strict tool use | Tool names and arguments that match your schema | Applies to calls, not to the final answer |
+
+On Claude, the schema applies to the model's direct output, not to tool results or its thinking, so it can reason freely and still return structured output. Claude also documents that in rare cases a response may not match the schema.
+
+## Worked example
+
+Input text: "Ada Lovelace asked about the Pro plan and wants a demo."
+
+Three possible replies, checked against the lead schema above:
+
+| Reply | Problem | Result |
+|---|---|---|
+| `Sure! {"name": "Ada Lovelace", "plan_interest": "Pro", "demo_requested": true}` | Prose around the JSON | Must be extracted before parsing |
+| `{"name": "Ada Lovelace", "plan_interest": "Pro"}` | Required `demo_requested` missing | Fails validation |
+| `{"name": "Ada Lovelace", "plan_interest": "Pro", "demo_requested": "yes"}` | Wrong type: string, not boolean | Fails validation |
+
+The sandbox lab has you build these two steps: pull the JSON object out of surrounding text, then validate it against a tiny schema.
+
+Now suppose the reply is valid and says `"plan_interest": "Enterprise"`. The schema is satisfied, yet the text said Pro. Only your own checks (or a human) can catch that.
+
+## Common mistakes
+
+- **Treating valid shape as correct content.** A schema constrains structure, not truth. OpenAI says your application still has to validate business rules the schema does not express.
+- **Ignoring refusals and truncation.** OpenAI says your application still needs to handle refusals, incomplete responses and API errors. A response cut off by a token limit may be unfinished.
+- **Using free-text fields where an enum would do.** An `enum` (a fixed list of allowed values) narrows what the model can say.
+- **Assuming every schema feature is supported.** Providers support a subset. Read the current limits.
+- **Skipping a fallback path.** Log failures and retry or route to a human.
+
+## Key takeaways
+
+- Structured outputs constrain a model's answer to a JSON Schema so code can parse it.
+- Plain JSON Schema is permissive; list fields in `required` and set `additionalProperties` to `false`.
+- A valid shape does not prove a true answer. Validate business rules and handle refusals and incomplete responses.
+- Use function calling for tools and a structured response format for the reply itself.

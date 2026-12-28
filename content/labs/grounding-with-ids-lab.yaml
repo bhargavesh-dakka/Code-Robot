@@ -1,0 +1,122 @@
+id: grounding-with-ids-lab
+title: "Verify citations by ID"
+concept_id: grounding-with-ids
+intro_md: |
+  When a model cites its sources by ID, your code should never take the citations on trust. In the sandbox you will write the checks an application runs on a model's answer: is every cited ID one you actually sent, and does each quoted text really occur in the cited passage?
+  The "model answers" in this lab are hand-written toy objects, not output from a real model. The sandbox runs your JavaScript in your browser only.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`normalize`**, **`checkClaim`** and **`checkAll`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // Verify an answer that cites passages by ID.
+    // chunks maps each ID you sent to its text: { "doc-1": "text...", "doc-2": "text..." }
+    // A claim looks like: { text: "...", source_id: "doc-2", quote: "exact words from doc-2" }
+
+    // Step 1. Make text comparable: lowercase, collapse every run of whitespace to one space, trim the ends.
+    function normalize(text) {
+      // TODO
+      return "";
+    }
+
+    // Step 2. Check ONE claim. Return exactly one of these strings:
+    //   "unknown id"       if claim.source_id is not an ID you sent (own keys of chunks only)
+    //   "quote not found"  if the normalized quote is empty, or does not occur in the CITED chunk's normalized text
+    //   "ok"               otherwise
+    function checkClaim(claim, chunks) {
+      // TODO
+      return "";
+    }
+
+    // Step 3. Check every claim. Return { ok, statuses }:
+    // statuses has one result per claim, in order. ok is true only if there is at least one claim
+    // and every status is "ok". An answer with no claims cites nothing, so it is not accepted.
+    function checkAll(claims, chunks) {
+      // TODO
+      return { ok: false, statuses: [] };
+    }
+
+    // Try it out:
+    const chunks = {
+      "doc-1": "Shipping is free over 50 dollars.",
+      "doc-2": "Refunds take 5 business days after approval.",
+    };
+    const claims = [
+      { text: "Refunds take 5 business days.", source_id: "doc-2", quote: "5 business days" },
+      { text: "Gift cards never expire.", source_id: "doc-9", quote: "never expire" },
+    ];
+    console.log(checkAll(claims, chunks));
+  solution_code: |
+    function normalize(text) {
+      return text.toLowerCase().replace(/\s+/g, " ").trim();
+    }
+
+    function checkClaim(claim, chunks) {
+      if (!Object.prototype.hasOwnProperty.call(chunks, claim.source_id)) return "unknown id";
+      const quote = normalize(claim.quote);
+      if (quote === "" || !normalize(chunks[claim.source_id]).includes(quote)) return "quote not found";
+      return "ok";
+    }
+
+    function checkAll(claims, chunks) {
+      const statuses = claims.map((claim) => checkClaim(claim, chunks));
+      return { ok: statuses.length > 0 && statuses.every((s) => s === "ok"), statuses };
+    }
+  tests:
+    - name: "normalize lowercases, collapses whitespace and trims"
+      expr: 'normalize("  Refunds   take\n5 Days ")'
+      expected: "refunds take 5 days"
+    - name: "checkClaim accepts a quote that occurs in the cited chunk"
+      expr: 'checkClaim({"source_id": "doc-2", "quote": "5 business days"}, {"doc-1": "Shipping is free over 50 dollars.", "doc-2": "Refunds take 5 business days after approval."})'
+      expected: "ok"
+    - name: "checkClaim rejects IDs that were never sent, including inherited names"
+      expr: '[checkClaim({"source_id": "doc-9", "quote": "x"}, {"doc-1": "x"}), checkClaim({"source_id": "constructor", "quote": "x"}, {"doc-1": "x"})]'
+      expected: ["unknown id", "unknown id"]
+    - name: "checkClaim reports a quote missing from the cited chunk or empty"
+      expr: '[checkClaim({"source_id": "doc-2", "quote": "10 business days"}, {"doc-2": "Refunds take 5 business days after approval."}), checkClaim({"source_id": "doc-2", "quote": ""}, {"doc-2": "Refunds take 5 business days after approval."})]'
+      expected: ["quote not found", "quote not found"]
+    - name: "checkClaim only searches the cited chunk, not the others"
+      expr: 'checkClaim({"source_id": "doc-2", "quote": "free over 50"}, {"doc-1": "Shipping is free over 50 dollars.", "doc-2": "Refunds take 5 business days after approval."})'
+      expected: "quote not found"
+    - name: "checkClaim ignores letter case and extra whitespace in the quote"
+      expr: 'checkClaim({"source_id": "doc-2", "quote": "REFUNDS   take 5 business days"}, {"doc-2": "Refunds take 5 business days after approval."})'
+      expected: "ok"
+    - name: "checkAll accepts an answer where every claim checks out"
+      expr: 'checkAll([{"source_id": "doc-1", "quote": "free over 50"}, {"source_id": "doc-2", "quote": "5 business days"}], {"doc-1": "Shipping is free over 50 dollars.", "doc-2": "Refunds take 5 business days after approval."})'
+      expected: {"ok": true, "statuses": ["ok", "ok"]}
+    - name: "checkAll rejects an answer with a bad claim and keeps the order of statuses"
+      expr: 'checkAll([{"source_id": "doc-2", "quote": "5 business days"}, {"source_id": "doc-9", "quote": "never expire"}], {"doc-2": "Refunds take 5 business days after approval."})'
+      expected: {"ok": false, "statuses": ["ok", "unknown id"]}
+    - name: "checkAll does not accept an answer with no claims"
+      expr: 'checkAll([], {"doc-1": "Some text."})'
+      expected: {"ok": false, "statuses": []}
+  hints:
+    - "`normalize`: `text.toLowerCase().replace(/\\s+/g, \" \").trim()` does all three jobs. The pattern `\\s+` matches any run of whitespace, including newlines."
+    - "`checkClaim` order matters. First decide whether the ID is known: `Object.prototype.hasOwnProperty.call(chunks, claim.source_id)`. Plain `claim.source_id in chunks` would wrongly accept names such as `constructor`."
+    - "Then compare normalized text: `normalize(chunks[claim.source_id]).includes(normalize(claim.quote))`. Look only in the cited chunk. Careful: an empty string is \"included\" in every string, so treat an empty quote as not found."
+    - "`checkAll`: `claims.map` your `checkClaim`, then `ok` is `statuses.length > 0 && statuses.every((s) => s === \"ok\")`. Return both `ok` and `statuses`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Giving each passage an **ID** and asking the model to cite IDs makes answers checkable. But a model can invent an ID or quote text that is not in the passage, so your code must verify the citations. You will write the verification step.
+
+        Three functions: `normalize` makes text comparable, `checkClaim` verifies one claim, and `checkAll` verifies a whole answer.
+    - title: "Background: what a valid citation means"
+      body_md: |
+        A claim in this lab carries an ID and a **quote**: the exact words the model says support the claim. Two failures are possible:
+
+        - **Unknown ID.** The ID is not among the passages you sent, so it is a fabricated reference.
+        - **Quote not found.** The ID exists, but the quote does not occur in *that* passage. A quote that exists only in a different passage does not count.
+
+        Even when both checks pass, the pointer is only real: you still have to judge whether the passage actually supports the claim.
+
+        **Simplifications.** Providers such as Claude can return citations with pointers that the API produces and guarantees are valid. Here the model writes the quote and **you** verify it, using plain case-insensitive, whitespace-tolerant substring matching. Real systems may also check meaning, not only text.
+    - title: "Approach: step by step"
+      body_md: |
+        1. **`normalize`**: lowercase, collapse whitespace runs to single spaces, trim. This stops harmless formatting differences from failing a match.
+        2. **`checkClaim`**: first look at the ID using the object's **own** keys only. Then search for the normalized quote inside the normalized text of the cited chunk. An empty quote must fail.
+        3. **`checkAll`**: run `checkClaim` for every claim, keep the results in order, and accept the answer only if there is at least one claim and all are `"ok"`.
+
+        Use **Run** to see the statuses for the sample answer, then add a claim of your own that cites the wrong chunk.
+steps: []

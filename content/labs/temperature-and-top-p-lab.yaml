@@ -1,0 +1,134 @@
+id: temperature-and-top-p-lab
+title: "Temperature and top-p, by hand"
+concept_id: temperature-and-top-p
+intro_md: |
+  You will turn made-up model scores (logits) into probabilities with a **temperature**, cut the unlikely tail with **top-p**, and see how the two settings change how many tokens stay in play.
+  Use the **sandbox on the right**; your JavaScript runs in your browser only. This is a toy calculation over four invented tokens, not a real model, and no randomness is involved.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`softmaxWithTemperature`**, **`topP`** and **`candidateCount`**.
+    Press **Run** to see your `console.log` output, and **Check answer** to run the tests.
+  starter_code: |
+    // Toy decoding. A "logit" is a raw score for one token; higher means more likely.
+
+    // Step 1. Softmax with temperature: q_i = exp(z_i / T) / sum_j exp(z_j / T).
+    // - Subtract the largest scaled score before exp so huge logits do not overflow.
+    // - If temperature is 0, return a one-hot array: 1 at the position of the largest logit
+    //   (the first one if there is a tie), 0 elsewhere. That is greedy decoding.
+    // softmaxWithTemperature([0, 0], 1) -> [0.5, 0.5]
+    function softmaxWithTemperature(logits, temperature) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. Top-p (nucleus) filtering on a probability array.
+    // Go from the most likely token to the least likely (break ties by lower position),
+    // keeping tokens until their probabilities add up to at least p.
+    // Set every other token to 0 and divide the kept ones by their sum so they add up to 1.
+    // Return an array of the same length as probs.
+    // topP([0.6, 0.25, 0.1, 0.05], 0.8) -> about [0.706, 0.294, 0, 0]
+    function topP(probs, p) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Pipeline: softmax with temperature, then topP.
+    // Return how many tokens still have a probability above 0.
+    function candidateCount(logits, temperature, p) {
+      // TODO
+      return 0;
+    }
+
+    // Try it out:
+    console.log(softmaxWithTemperature([2, 1, 0, -1], 1));
+  solution_code: |
+    function softmaxWithTemperature(logits, temperature) {
+      if (logits.length === 0) return [];
+      if (temperature === 0) {
+        const best = logits.indexOf(Math.max(...logits));
+        return logits.map((_, i) => (i === best ? 1 : 0));
+      }
+      const scaled = logits.map((z) => z / temperature);
+      const largest = Math.max(...scaled);
+      const exps = scaled.map((s) => Math.exp(s - largest));
+      const sum = exps.reduce((acc, e) => acc + e, 0);
+      return exps.map((e) => e / sum);
+    }
+
+    function topP(probs, p) {
+      const order = probs.map((_, i) => i).sort((a, b) => probs[b] - probs[a] || a - b);
+      const keep = new Set();
+      let cumulative = 0;
+      for (const i of order) {
+        keep.add(i);
+        cumulative += probs[i];
+        if (cumulative >= p) break;
+      }
+      let kept = 0;
+      keep.forEach((i) => {
+        kept += probs[i];
+      });
+      return probs.map((q, i) => (keep.has(i) ? q / kept : 0));
+    }
+
+    function candidateCount(logits, temperature, p) {
+      return topP(softmaxWithTemperature(logits, temperature), p).filter((q) => q > 0).length;
+    }
+  tests:
+    - name: "temperature 1 gives the ordinary softmax"
+      expr: 'softmaxWithTemperature([2, 1, 0, -1], 1).map((x) => Math.round(x * 1000) / 1000)'
+      expected: [0.644, 0.237, 0.087, 0.032]
+    - name: "a higher temperature flattens the distribution"
+      expr: 'softmaxWithTemperature([2, 1, 0, -1], 2).map((x) => Math.round(x * 1000) / 1000)'
+      expected: [0.455, 0.276, 0.167, 0.102]
+    - name: "temperature 0 picks only the largest logit"
+      expr: 'softmaxWithTemperature([0.5, 3, 3, -2], 0)'
+      expected: [0, 1, 0, 0]
+    - name: "softmax stays finite for very large logits"
+      expr: 'softmaxWithTemperature([1000, 999], 1).map((x) => Math.round(x * 1000) / 1000)'
+      expected: [0.731, 0.269]
+    - name: "topP keeps the smallest top group that reaches p and rescales it"
+      expr: 'topP([0.6, 0.25, 0.1, 0.05], 0.8).map((x) => Math.round(x * 1000) / 1000)'
+      expected: [0.706, 0.294, 0, 0]
+    - name: "topP does not need the probabilities to be sorted"
+      expr: 'topP([0.1, 0.6, 0.05, 0.25], 0.8).map((x) => Math.round(x * 1000) / 1000)'
+      expected: [0, 0.706, 0, 0.294]
+    - name: "topP with a small p keeps only the top token"
+      expr: 'topP([0.6, 0.25, 0.1, 0.05], 0.5)'
+      expected: [1, 0, 0, 0]
+    - name: "a lower temperature leaves fewer candidates under top-p"
+      expr: 'candidateCount([2, 1, 0, -1], 0.5, 0.8)'
+      expected: 1
+    - name: "a higher temperature leaves more candidates under top-p"
+      expr: 'candidateCount([2, 1, 0, -1], 2, 0.8)'
+      expected: 3
+  hints:
+    - "Start with `softmaxWithTemperature`. Divide every logit by the temperature first. Then it is the same softmax as before: exponentiate and divide by the sum."
+    - "To avoid overflow, subtract the largest scaled value before calling `Math.exp`. Handle `temperature === 0` first, because dividing by 0 breaks the formula: return 1 for the largest logit and 0 for the rest."
+    - "For `topP`: make a list of positions sorted by probability, highest first (`probs.map((_, i) => i).sort(...)`). Walk through it, adding each position to a `Set` and each probability to a running total, and stop once the total is at least `p`."
+    - "After the loop, add up the probabilities of the kept positions. Return `probs.map((q, i) => keep.has(i) ? q / keptTotal : 0)`. Then `candidateCount` is just `topP(softmaxWithTemperature(...), p)` followed by counting the values above 0."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A model gives every possible next token a probability, and a decoding rule picks one. **Temperature** controls how peaked those probabilities are, and **top-p** removes the unlikely tail. Here you compute both by hand so you can see why a low temperature feels steady and a high one feels varied.
+    - title: "Background: two small formulas"
+      body_md: |
+        Temperature divides the logits before the softmax (formula from Hinton et al.): `q_i = exp(z_i / T) / sum_j exp(z_j / T)`. Lower `T` sharpens the distribution; higher `T` flattens it; as `T` approaches 0 it becomes greedy decoding.
+
+        Top-p keeps the smallest set of most likely tokens whose probabilities reach `p`, then rescales them to add up to 1.
+
+        ```text
+        probs  [0.60, 0.25, 0.10, 0.05]   p = 0.8
+        0.60            < 0.8   keep
+        0.60 + 0.25 = 0.85 >= 0.8   keep, stop
+        rescale: 0.60/0.85 = 0.706, 0.25/0.85 = 0.294, others 0
+        ```
+    - title: "Approach"
+      body_md: |
+        1. **`softmaxWithTemperature`**: special-case temperature 0 (greedy), otherwise divide, shift by the maximum, exponentiate, normalise.
+        2. **`topP`**: sort positions by probability, accumulate until you reach `p`, zero the rest, rescale.
+        3. **`candidateCount`**: chain the two functions and count survivors.
+
+        Simplifications: real libraries differ in the order they apply the settings. Google's Gemini documentation describes top-K and top-P filtering before sampling with temperature, while this lab applies temperature first to keep the exercise simple. Sources also word the top-p boundary slightly differently (the Hugging Face post says the group's probability "exceeds" p; Google's page says tokens are taken until the sum equals the top-P value). The tests avoid exact boundary cases, and this lab uses "at least p".
+steps: []

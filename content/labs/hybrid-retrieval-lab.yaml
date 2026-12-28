@@ -2,8 +2,126 @@ id: hybrid-retrieval-lab
 title: "Hybrid retrieval"
 concept_id: hybrid-search
 intro_md: |
-  Follow one question through a query-time pipeline that combines keyword and vector search.
-  Everything shown here is a **scripted, illustrative example**: no real search engine, embedding model or reranker is running, and the chunk names and scores are made up.
+  Hybrid search runs keyword and vector retrieval and merges the two ranked lists. In this lab you will implement **reciprocal rank fusion (RRF)**, the merging rule documented by Elasticsearch, and check it against Elasticsearch's own worked example.
+  First follow one question through a scripted pipeline on the left (**scripted, illustrative examples**: no real search engine, embedding model or reranker is running, and the chunk names and scores are made up), then write the fusion code in the sandbox on the right. The sandbox runs your JavaScript for real, in your browser only.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`rrfTerm`**, **`rrfScores`** and **`fuse`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // Reciprocal rank fusion (RRF), as documented by Elasticsearch:
+    //   score(d) = sum over the result lists that CONTAIN d of 1 / (k + rank of d in that list)
+    // Ranks start at 1. `lists` is a list of result lists; each result list is an array of
+    // ids, best first, for example [["A", "B"], ["B", "C", "A"]].
+
+    // Step 1. The contribution of ONE list: 1 / (k + rank).
+    function rrfTerm(rank, k) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. Fused score for every id that appears in any list.
+    // A list that does not contain an id adds nothing for it.
+    // Return an object such as { A: 0.032, B: 0.0325 }.
+    function rrfScores(lists, k) {
+      // TODO
+      return {};
+    }
+
+    // Step 3. The ids sorted by fused score, highest first, cut to `size` ids.
+    // Ties keep the order in which the ids were first seen (list by list, top to bottom).
+    function fuse(lists, k, size) {
+      // TODO
+      return [];
+    }
+
+    // Try it out: keyword results, then vector results (k = 60 is the Elasticsearch default).
+    console.log(fuse([["A", "B"], ["B", "C", "A"]], 60, 3));
+  solution_code: |
+    function rrfTerm(rank, k) {
+      return 1 / (k + rank);
+    }
+
+    function rrfScores(lists, k) {
+      const scores = {};
+      for (const list of lists) {
+        list.forEach((id, index) => {
+          scores[id] = (scores[id] || 0) + rrfTerm(index + 1, k);
+        });
+      }
+      return scores;
+    }
+
+    function fuse(lists, k, size) {
+      const scores = rrfScores(lists, k);
+      const firstSeen = [];
+      for (const list of lists) {
+        for (const id of list) {
+          if (!firstSeen.includes(id)) firstSeen.push(id);
+        }
+      }
+      return firstSeen
+        .map((id, order) => ({ id, order, score: scores[id] }))
+        .sort((x, y) => y.score - x.score || x.order - y.order)
+        .slice(0, Math.max(0, size))
+        .map((entry) => entry.id);
+    }
+  tests:
+    - name: "rrfTerm gives 1 / 61 for rank 1 with the default k of 60"
+      expr: 'rrfTerm(1, 60)'
+      expected: 0.01639344262295082
+    - name: "a larger k flattens the difference between ranks"
+      expr: '[rrfTerm(1, 1) / rrfTerm(3, 1), rrfTerm(1, 60) / rrfTerm(3, 60)]'
+      expected: [2, 1.0327868852459017]
+    - name: "rrfScores reproduces the Elasticsearch documentation example (k = 1)"
+      expr: 'rrfScores([["4", "3", "2", "1"], ["3", "2", "1", "5"]], 1)'
+      expected: {"1": 0.45, "2": 0.5833333333333333, "3": 0.8333333333333333, "4": 0.5, "5": 0.2}
+    - name: "fuse returns the documentation example top three: 3, 2, 4"
+      expr: 'fuse([["4", "3", "2", "1"], ["3", "2", "1", "5"]], 1, 3)'
+      expected: ["3", "2", "4"]
+    - name: "a chunk missing from one list only earns the terms of the lists that have it"
+      expr: 'rrfScores([["a", "b"], ["b"]], 60)'
+      expected: {"a": 0.01639344262295082, "b": 0.03252247488101534}
+    - name: "fuse ranks a chunk found by both retrievers above one found by a single retriever"
+      expr: 'fuse([["A", "B"], ["B", "C", "A"]], 60, 3)'
+      expected: ["B", "A", "C"]
+    - name: "fuse cuts the result to size"
+      expr: 'fuse([["A", "B"], ["B", "C", "A"]], 60, 1)'
+      expected: ["B"]
+    - name: "fuse returns an empty list when there are no results"
+      expr: '[fuse([], 60, 5), fuse([[], []], 60, 5)]'
+      expected: [[], []]
+    - name: "fuse keeps first-seen order for equal scores"
+      expr: '[fuse([["x"], ["y"]], 60, 2), fuse([["y"], ["x"]], 60, 2)]'
+      expected: [["x", "y"], ["y", "x"]]
+  hints:
+    - "`rrfTerm` is a direct translation: `1 / (k + rank)`. Ranks start at 1, not 0."
+    - "`rrfScores`: keep an object of totals. For each list, loop over its ids with their index. The rank is `index + 1`. Add `rrfTerm(rank, k)` to `scores[id]`, starting from `(scores[id] || 0)`. An id that is absent from a list simply never gets a term from it."
+    - "`fuse`: call `rrfScores`, then collect the ids in the order you first meet them (an array plus `includes` works). Sort them by score descending, using the first-seen position to break ties: `y.score - x.score || x.order - y.order`. Finish with `slice(0, size)`."
+    - "Body of `fuse`: `const scores = rrfScores(lists, k); const firstSeen = []; for (const list of lists) for (const id of list) if (!firstSeen.includes(id)) firstSeen.push(id); return firstSeen.map((id, order) => ({ id, order, score: scores[id] })).sort((x, y) => y.score - x.score || x.order - y.order).slice(0, size).map((e) => e.id);`"
+  guide:
+    - title: "The goal"
+      body_md: |
+        Keyword search (BM25) and vector search each miss things the other finds. To get both, you run both and **fuse** their ranked lists. The trouble is that a BM25 score and a cosine similarity are on unrelated scales.
+        **Reciprocal rank fusion** sidesteps this: it ignores the scores and uses only each result's **rank**. In the sandbox you build RRF from the ground up and check it against the worked example in Elasticsearch's documentation.
+    - title: "Background: the RRF formula"
+      body_md: |
+        Elasticsearch documents it as: for each result list that contains document `d`, add `1 / (k + rank of d in that list)`, where ranks start at 1. A document that is not in a list gets nothing from that list.
+
+        - **`k`** is a constant (Elasticsearch calls it `rank_constant`; it must be at least 1 and defaults to 60). A higher value means lower-ranked documents have more influence on the final order. It has nothing to do with "top k".
+        - Every list counts equally.
+        - A chunk that ranks well in **several** lists gets several terms and rises. That is the whole idea.
+
+        **Simplifications here:** each id appears at most once per list, and the lists are plain arrays of ids. Real engines also have a window size for each list (Elasticsearch's `rank_window_size`), and break ties in their own way. The tie rule in `fuse` is this exercise's choice so that the tests are predictable.
+    - title: "Approach"
+      body_md: |
+        1. **`rrfTerm`**: one line, `1 / (k + rank)`.
+        2. **`rrfScores`**: walk every list; for the id at position `index` (rank `index + 1`) add its term to that id's running total.
+        3. **`fuse`**: sort the ids by total, highest first, breaking ties by which id you saw first, and keep `size` of them.
+
+        Check yourself with the Elasticsearch example in the tests: with `k = 1`, document 3 is rank 2 in one list and rank 1 in the other, so it scores 1/3 + 1/2 = 0.8333, which beats document 4 (rank 1 in one list only: 1/2). Being good in *both* lists wins.
+
 steps:
   - id: order-the-query-pipeline
     prompt: "Put the query-time pipeline in the right order."

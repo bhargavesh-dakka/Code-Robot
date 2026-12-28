@@ -1,0 +1,122 @@
+id: embeddings-lab
+title: "Nearest by direction"
+concept_id: embeddings
+intro_md: |
+  Embedding search boils down to one operation: find the stored vector that points most nearly in the same direction as the query vector.
+  In the sandbox on the right you will write that operation yourself, in plain JavaScript that runs only in your browser.
+  The vectors are **tiny hand-made toy vectors with 2 to 3 numbers**, not the output of a real embedding model, so the "meanings" are made up for practice. Real embeddings have hundreds or thousands of dimensions.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`normalize`**, **`dot`** and **`nearest`**: scale vectors to length 1, then pick the stored vector closest in direction to the query.
+    Press **Check answer** to run the tests; press **Run** to try things out with `console.log`.
+  starter_code: |
+    // Toy embedding search. The vectors here are hand-made and tiny (not from a real model).
+
+    // Step 1. Scale a vector to length 1 (divide every number by the vector's length).
+    // normalize([3, 4]) -> [0.6, 0.8]
+    // A vector of all zeros has no direction: return a vector of zeros of the same size.
+    function normalize(v) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. Dot product: multiply matching positions and add them up.
+    // dot([1, 2, 3], [4, 5, 6]) -> 1*4 + 2*5 + 3*6 = 32
+    function dot(a, b) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. `store` is a list of {id, vector}. Return the id whose vector points most
+    // nearly the same way as `query`. Normalize first so vector LENGTH does not matter.
+    // On a tie, keep the earlier entry. An empty store gives null.
+    function nearest(query, store) {
+      // TODO
+      return null;
+    }
+
+    // Try it out:
+    console.log(normalize([3, 4]));
+  solution_code: |
+    function normalize(v) {
+      const length = Math.sqrt(v.reduce((sum, x) => sum + x * x, 0));
+      if (length === 0) return v.map(() => 0);
+      return v.map((x) => x / length);
+    }
+
+    function dot(a, b) {
+      let total = 0;
+      for (let i = 0; i < a.length; i++) total += a[i] * b[i];
+      return total;
+    }
+
+    function nearest(query, store) {
+      const q = normalize(query);
+      let bestId = null;
+      let bestScore = -Infinity;
+      for (const entry of store) {
+        const score = dot(q, normalize(entry.vector));
+        if (score > bestScore) {
+          bestScore = score;
+          bestId = entry.id;
+        }
+      }
+      return bestId;
+    }
+  tests:
+    - name: "normalize scales a vector to length 1"
+      expr: 'normalize([3, 4])'
+      expected: [0.6, 0.8]
+    - name: "normalize keeps the direction of an axis vector"
+      expr: 'normalize([2, 0, 0])'
+      expected: [1, 0, 0]
+    - name: "normalize returns zeros for a zero vector"
+      expr: 'normalize([0, 0, 0])'
+      expected: [0, 0, 0]
+    - name: "dot multiplies matching positions and adds them"
+      expr: 'dot([1, 2, 3], [4, 5, 6])'
+      expected: 32
+    - name: "dot of two empty vectors is 0"
+      expr: 'dot([], [])'
+      expected: 0
+    - name: "nearest finds the entry pointing the same way"
+      expr: 'nearest([2, 0.2, 0], [{id: "cat", vector: [9, 1, 0]}, {id: "car", vector: [0, 1, 8]}, {id: "kitten", vector: [4, 1, 0]}])'
+      expected: "cat"
+    - name: "nearest picks the vehicle for a vehicle-like query"
+      expr: 'nearest([0, 0.5, 3], [{id: "cat", vector: [9, 1, 0]}, {id: "car", vector: [0, 1, 8]}, {id: "kitten", vector: [4, 1, 0]}])'
+      expected: "car"
+    - name: "nearest ignores how long the stored vectors are"
+      expr: 'nearest([1, 0], [{id: "long", vector: [5, 5]}, {id: "near", vector: [1, 0.1]}])'
+      expected: "near"
+    - name: "nearest returns null for an empty store"
+      expr: 'nearest([1, 0], [])'
+      expected: null
+  hints:
+    - "Length of a vector = the square root of the sum of its squared numbers. For [3, 4] that is sqrt(9 + 16) = 5."
+    - "`normalize`: compute the length, return a zero vector if the length is 0, otherwise `v.map((x) => x / length)`. `dot`: a loop (or `reduce`) over the indexes that adds `a[i] * b[i]`."
+    - "`nearest`: normalize the query once, then for each stored entry compute `dot(q, normalize(entry.vector))`. Remember the best score and its id; start the best score at `-Infinity` and use a strict `>` so that ties keep the earlier entry."
+    - "Skeleton: `let bestId = null; let bestScore = -Infinity; for (const entry of store) { const score = dot(q, normalize(entry.vector)); if (score > bestScore) { bestScore = score; bestId = entry.id; } } return bestId;`"
+  guide:
+    - title: "The goal"
+      body_md: |
+        An **embedding** is a list of numbers (a vector) that a model produces for a piece of text. Texts with similar meaning should get vectors that point in similar directions.
+        Retrieval then becomes geometry: embed the query, and return the stored vector that lies closest to it.
+
+        In this exercise you build the smallest version of that search over **toy vectors you could draw on paper**. Nothing here is a real model, and the made-up "animal" and "vehicle" axes are only for practice.
+    - title: "Background: direction, length and normalizing"
+      body_md: |
+        A vector has a **direction** and a **length**. Two embeddings can point the same way yet have different lengths, so comparing raw numbers can mislead you.
+
+        **Normalizing** divides each number by the vector's length, giving a vector of length 1 that keeps its direction. For unit-length vectors, the **dot product** (multiply matching positions, then add) is the cosine of the angle between them: 1 means the same direction, 0 a right angle.
+        The OpenAI embeddings guide notes that its embeddings already have unit length, so a dot product is enough there. Your toy vectors do not, which is why you normalize them yourself.
+    - title: "Approach"
+      body_md: |
+        1. **`normalize`**: compute the length, then divide each number by it. Guard the zero vector, whose length is 0, so you never divide by 0.
+        2. **`dot`**: walk both vectors position by position, multiplying and adding.
+        3. **`nearest`**: normalize the query, then score every stored vector (normalized) against it with `dot`, and keep the id with the highest score.
+
+        Watch for the test named "ignores how long the stored vectors are". A long vector that points the wrong way has a big raw dot product, but a small one after normalizing.
+        Scanning every entry like this is called brute-force or exact search. It is correct but slow for millions of vectors, which is why vector databases build indexes.
+
+steps: []

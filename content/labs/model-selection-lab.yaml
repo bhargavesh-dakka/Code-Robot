@@ -1,0 +1,123 @@
+id: model-selection-lab
+title: "Shortlist a model"
+concept_id: model-selection
+intro_md: |
+  You will turn a model-selection checklist into code: filter out models that miss a hard requirement, score the rest against weighted preferences, and rank them with a deterministic tie-break.
+  The data is a set of **made-up toy models**, not real products. Write your JavaScript in the sandbox on the right; it runs only in your browser.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`meetsRequirements`**, **`weightedScore`** and **`rankModels`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // A model is { name, context, vision, scores: { quality, speed, cost } }.
+    // Scores are 0-10 and higher is better (for cost, higher means cheaper).
+    // These are toy numbers for practice, not real model specs.
+
+    // Step 1. Hard requirements.
+    // needs = { minContext, vision }. Return true only if the model's context
+    // window is at least needs.minContext AND (when needs.vision is true)
+    // the model supports vision.
+    function meetsRequirements(model, needs) {
+      // TODO
+      return false;
+    }
+
+    // Step 2. Weighted preferences.
+    // weights = { quality: 5, speed: 3, cost: 2 }. Return the sum of
+    // weight * score over the criteria listed in `weights` only.
+    function weightedScore(model, weights) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. Rank. Keep only models that meet the requirements, then return
+    // their NAMES from highest to lowest weighted score.
+    // If two models have the same score, put the name that comes first alphabetically first.
+    function rankModels(models, needs, weights) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const alpha = { name: "Alpha", context: 200000, vision: false, scores: { quality: 9, speed: 4, cost: 3 } };
+    console.log(weightedScore(alpha, { quality: 5, speed: 3, cost: 2 }));
+  solution_code: |
+    function meetsRequirements(model, needs) {
+      if (model.context < needs.minContext) return false;
+      if (needs.vision && !model.vision) return false;
+      return true;
+    }
+
+    function weightedScore(model, weights) {
+      let total = 0;
+      for (const key of Object.keys(weights)) {
+        total += weights[key] * (model.scores[key] || 0);
+      }
+      return total;
+    }
+
+    function rankModels(models, needs, weights) {
+      return models
+        .filter((m) => meetsRequirements(m, needs))
+        .map((m) => ({ name: m.name, score: weightedScore(m, weights) }))
+        .sort((a, b) => b.score - a.score || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+        .map((entry) => entry.name);
+    }
+  tests:
+    - name: "meetsRequirements accepts a model with a large enough context window"
+      expr: 'meetsRequirements({ name: "A", context: 200000, vision: false, scores: {} }, { minContext: 100000, vision: false })'
+      expected: true
+    - name: "meetsRequirements rejects a context window that is too small"
+      expr: 'meetsRequirements({ name: "G", context: 32000, vision: false, scores: {} }, { minContext: 100000, vision: false })'
+      expected: false
+    - name: "meetsRequirements accepts a context window exactly equal to the minimum"
+      expr: 'meetsRequirements({ name: "E", context: 100000, vision: false, scores: {} }, { minContext: 100000, vision: false })'
+      expected: true
+    - name: "meetsRequirements rejects a text-only model when vision is required"
+      expr: 'meetsRequirements({ name: "T", context: 200000, vision: false, scores: {} }, { minContext: 1000, vision: true })'
+      expected: false
+    - name: "weightedScore multiplies each weight by its score and adds them up"
+      expr: 'weightedScore({ name: "Alpha", context: 1, vision: false, scores: { quality: 9, speed: 4, cost: 3 } }, { quality: 5, speed: 3, cost: 2 })'
+      expected: 63
+    - name: "weightedScore ignores criteria that have no weight"
+      expr: 'weightedScore({ name: "Alpha", context: 1, vision: false, scores: { quality: 9, speed: 4, cost: 3 } }, { quality: 1 })'
+      expected: 9
+    - name: "rankModels drops ineligible models and sorts by score"
+      expr: 'rankModels([{ name: "Alpha", context: 200000, vision: false, scores: { quality: 9, speed: 4, cost: 3 } }, { name: "Beta", context: 200000, vision: false, scores: { quality: 7, speed: 7, cost: 6 } }, { name: "Gamma", context: 32000, vision: false, scores: { quality: 5, speed: 9, cost: 9 } }], { minContext: 100000, vision: false }, { quality: 5, speed: 3, cost: 2 })'
+      expected: ["Beta", "Alpha"]
+    - name: "rankModels breaks equal scores alphabetically"
+      expr: 'rankModels([{ name: "Zed", context: 10, vision: false, scores: { quality: 5 } }, { name: "Ann", context: 10, vision: false, scores: { quality: 5 } }, { name: "Top", context: 10, vision: false, scores: { quality: 8 } }], { minContext: 1, vision: false }, { quality: 1 })'
+      expected: ["Top", "Ann", "Zed"]
+    - name: "rankModels returns an empty list when no model qualifies"
+      expr: 'rankModels([{ name: "Tiny", context: 1000, vision: false, scores: { quality: 9 } }], { minContext: 5000, vision: false }, { quality: 1 })'
+      expected: []
+  hints:
+    - "Keep the two kinds of rule apart: `meetsRequirements` is a yes/no gate; `weightedScore` is a number used only to order the models that passed the gate."
+    - "In `meetsRequirements`, return `false` as soon as one rule fails, and `true` at the end. The vision rule only applies when `needs.vision` is true. A context window exactly equal to the minimum is fine."
+    - "For `weightedScore`, loop over `Object.keys(weights)` (not over the model's scores) and add `weights[key] * model.scores[key]`. In `rankModels`, chain `filter`, `map` (to name and score pairs), `sort`, then `map` back to names."
+    - "The sort comparator can be `(a, b) => b.score - a.score || compareNames`, where `compareNames` returns -1 if `a.name < b.name`, 1 if `a.name > b.name`, otherwise 0. `||` only reaches the name rule when the score difference is 0."
+  guide:
+    - title: "The goal"
+      body_md: |
+        The lesson says to **filter before you score**: a model that cannot meet a must-have should never win on points. You will build that process as three small functions:
+
+        1. **`meetsRequirements`** is the filter for hard requirements.
+        2. **`weightedScore`** turns preferences (quality, speed, cost) into one number.
+        3. **`rankModels`** combines them and returns the shortlist in order.
+
+        The models are **toy data** invented for this exercise. No real model is called, and the scores are not measurements.
+    - title: "Background: requirements versus preferences"
+      body_md: |
+        A **hard requirement** is pass or fail, such as "the context window must hold our longest prompt" or "it must accept images". A **preference** is something you want more or less of, such as quality, speed or low cost. You express how much each preference matters with a **weight**.
+
+        With weights `{ quality: 5, speed: 3, cost: 2 }`, a model scoring quality 9, speed 4, cost 3 gets `9*5 + 4*3 + 3*2 = 63`.
+
+        **Simplification:** real model comparison should use an eval on your own data. This weighted sum only produces a first shortlist, and the 0-10 scores here are invented.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`meetsRequirements`**: compare `model.context` with `needs.minContext`; then, only if `needs.vision` is true, check `model.vision`.
+        2. **`weightedScore`**: start a total at 0 and, for each criterion named in `weights`, add `weight * score`. Decide what to do if a model lacks that score (treat it as 0).
+        3. **`rankModels`**: filter by `meetsRequirements`, compute each score, sort from highest to lowest, and return only the names.
+        4. **Ties:** sorting must be deterministic, so when two scores are equal, order by name alphabetically. Tests check this, because a ranking that changes between runs is hard to trust.
+steps: []

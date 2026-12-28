@@ -1,0 +1,132 @@
+id: reranking-lab
+title: "Rerank the candidates"
+concept_id: reranking
+intro_md: |
+  A fast retriever hands you a broad list of candidates. A reranker then scores each (query, candidate) pair and keeps only the best few.
+  In the sandbox on the right you will write that second stage yourself, with a **toy word-overlap scorer** standing in for a real cross-encoder model.
+  Your JavaScript runs in your browser only. Nothing here is a real model.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`overlapScore`**, **`rerank`** and **`rankOf`**. Press **Check answer** to run the tests; press **Run** to try things and see your `console.log` output.
+  starter_code: |
+    // A toy retrieve-then-rerank second stage. The scorer is a stand-in for a real cross-encoder.
+
+    // Provided helper: lowercase words and numbers, punctuation dropped.
+    // words("Refund, in 30 days!") -> ["refund", "in", "30", "days"]
+    function words(text) {
+      return text.toLowerCase().match(/[a-z0-9]+/g) || [];
+    }
+
+    // Step 1. Toy relevance score: how many DISTINCT words of the query also appear in the text.
+    // overlapScore("return window days return", "The return window is 30 days") -> 3
+    function overlapScore(query, text) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. Score every candidate with scoreFn(query, candidate.text), sort best first,
+    // keep the first topN and return their ids. Candidates with equal scores must keep the
+    // order the retriever gave them. Do not change the candidates array you were given.
+    // candidates look like [{ id: "c1", text: "..." }, ...]
+    function rerank(query, candidates, scoreFn, topN) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. 1-based position of id in the list of ids, or -1 if it is not there.
+    function rankOf(ids, id) {
+      // TODO
+      return 0;
+    }
+
+    // Try it out:
+    const demo = [
+      { id: "c1", text: "Shipping takes five days" },
+      { id: "c2", text: "Refund window is 30 days" },
+    ];
+    console.log(rerank("refund window days", demo, overlapScore, 1));
+  solution_code: |
+    function words(text) {
+      return text.toLowerCase().match(/[a-z0-9]+/g) || [];
+    }
+
+    function overlapScore(query, text) {
+      const textWords = new Set(words(text));
+      let score = 0;
+      for (const word of new Set(words(query))) {
+        if (textWords.has(word)) score++;
+      }
+      return score;
+    }
+
+    function rerank(query, candidates, scoreFn, topN) {
+      return candidates
+        .map((candidate, index) => ({
+          id: candidate.id,
+          score: scoreFn(query, candidate.text),
+          index,
+        }))
+        .sort((a, b) => b.score - a.score || a.index - b.index)
+        .slice(0, topN)
+        .map((item) => item.id);
+    }
+
+    function rankOf(ids, id) {
+      const position = ids.indexOf(id);
+      return position === -1 ? -1 : position + 1;
+    }
+  tests:
+    - name: "overlapScore counts distinct query words found in the text"
+      expr: 'overlapScore("return window days return", "The return window is 30 days")'
+      expected: 3
+    - name: "overlapScore ignores case and punctuation"
+      expr: 'overlapScore("Refund, POLICY", "our policy: refund!")'
+      expected: 2
+    - name: "overlapScore is 0 for an empty query"
+      expr: 'overlapScore("", "anything at all")'
+      expected: 0
+    - name: "rerank puts the best match first and keeps only topN"
+      expr: 'rerank("refund window days", [{id:"c1",text:"Shipping takes five days"},{id:"c2",text:"Refund window is 30 days"},{id:"c3",text:"Refund requests need a receipt"},{id:"c4",text:"Our office dog is called Rex"}], overlapScore, 2)'
+      expected: ["c2", "c1"]
+    - name: "rerank keeps the retriever order for equal scores"
+      expr: 'rerank("refund", [{id:"c1",text:"Shipping takes five days"},{id:"c2",text:"Refund window is 30 days"},{id:"c3",text:"Refund requests need a receipt"},{id:"c4",text:"Our office dog is called Rex"}], overlapScore, 3)'
+      expected: ["c2", "c3", "c1"]
+    - name: "rerank uses whatever scoring function it is given"
+      expr: 'rerank("ignored", [{id:"c1",text:"Shipping takes five days"},{id:"c2",text:"Refund window is 30 days"},{id:"c3",text:"Refund requests need a receipt"},{id:"c4",text:"Our office dog is called Rex"}], (q, t) => -t.length, 3)'
+      expected: ["c1", "c2", "c4"]
+    - name: "rerank does not reorder the input array"
+      expr: '(function () { const c = [{id:"a",text:"x"},{id:"b",text:"refund"}]; rerank("refund", c, overlapScore, 1); return c.map((item) => item.id); })()'
+      expected: ["a", "b"]
+    - name: "rerank returns an empty list when there are no candidates"
+      expr: 'rerank("refund", [], overlapScore, 5)'
+      expected: []
+    - name: "rankOf gives a 1-based position, or -1 when the id is missing"
+      expr: '[rankOf(["c2", "c1"], "c1"), rankOf(["c2", "c1"], "zz")]'
+      expected: [2, -1]
+  hints:
+    - "For `overlapScore`: build a `Set` of the text's words and a `Set` of the query's words. Using a Set for the query is what makes a repeated query word count only once."
+    - "For `rerank`: first `map` every candidate to an object holding its `id`, its score and its original `index`. Sorting plain candidates would lose the original order you need for ties."
+    - "Sort with a comparator that puts the higher score first and falls back to the smaller original index when scores are equal: `(a, b) => b.score - a.score || a.index - b.index`. `map` already made a new array, so your input is left alone. Finish with `slice(0, topN)` and a `map` back to ids."
+    - "For `rankOf`: `ids.indexOf(id)` returns the 0-based position, or -1 when missing. Add 1 only when it is not -1."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Retrieval has two stages. A **first-stage retriever** searches the whole collection quickly and returns, say, 100 candidates. A **reranker** then looks at each candidate together with the query, scores it, and reorders the list so that only the best few go into the prompt.
+
+        In this exercise you build the second stage: a scoring function, a `rerank` function that sorts by score and keeps the top *n*, and a tiny helper that shows what a reranker **cannot** do.
+    - title: "Background: bi-encoders, cross-encoders and the recall ceiling"
+      body_md: |
+        A **bi-encoder** (the usual embedding model) embeds the query and each document separately, so document vectors can be precomputed and indexed. A **cross-encoder** reads the query and one candidate *together* and outputs a single relevance score. The Sentence Transformers documentation describes cross-encoders as more accurate but too slow to run over a whole large collection, which is why they are used only on a short candidate list.
+
+        **Simplification made here:** `overlapScore` just counts shared words. It is a teaching stand-in, not a model, and it will happily miss synonyms and rank by luck. Real rerankers read meaning.
+
+        A reranker can only reorder the candidates it is given. `rankOf` makes that visible: if the best chunk is not in the list, its rank is -1 and no scorer can fix that.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`overlapScore`**: turn both texts into word sets with the provided `words` helper, then count the query words that are in the text set.
+        2. **`rerank`**: attach a score and the original position to every candidate, sort by score (highest first), break ties by original position, cut to `topN`, return only the ids.
+        3. **`rankOf`**: find the id in the list and convert a 0-based index to a 1-based rank, keeping -1 for "not found".
+
+        Tie-breaking matters. JavaScript's sort is stable in modern engines, but relying on that is fragile. Making the tie-break explicit also documents your intent.
+steps: []

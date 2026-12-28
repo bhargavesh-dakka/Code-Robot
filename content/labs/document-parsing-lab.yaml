@@ -1,0 +1,169 @@
+id: document-parsing-lab
+title: "Turn marked-up text into typed elements"
+concept_id: document-parsing
+intro_md: |
+  A parser does not return one long string. It returns a **list of typed elements** (a title, a paragraph, a list item) in reading order, so later steps can keep what matters and drop the rest.
+  You will write a tiny parser for a lightweight text format, then filter elements by type and attach each element's section. The input is a toy markup, **not** a real PDF or Word file, and real parsers use far more machinery. Your JavaScript runs in your browser only, and nothing is fetched.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`parse`**, **`keepTypes`** and **`attachSections`**.
+    Press **Run** to see your `console.log` output, and **Check answer** to run the tests.
+  starter_code: |
+    // Element types borrowed from Unstructured's vocabulary: "Title", "NarrativeText", "ListItem".
+    // An element looks like { type: "Title", text: "Handbook" }.
+
+    // Step 1. Parse a small text format into elements, in reading order.
+    // Work line by line (trim each line):
+    // - A line starting with 1 to 6 "#" characters AND a space is a Title; the text is what follows the "#"s.
+    // - A line starting with "- ", "* ", or digits + "." + a space (like "12. ") is a ListItem; the text follows the marker.
+    // - A blank line ends the current paragraph.
+    // - Any other line belongs to a paragraph. Consecutive such lines are joined with ONE space into a single
+    //   NarrativeText element (this repairs lines that were wrapped by hand).
+    // - A Title or ListItem line also ends the current paragraph.
+    function parse(text) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. Keep only the elements whose type is in `types`, in the same order.
+    function keepTypes(elements, types) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Return copies of the elements with an extra field `section`:
+    // the text of the most recent Title seen so far (a Title's own section is itself),
+    // or null before the first Title.
+    function attachSections(elements) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    console.log(parse("# Handbook\nWelcome to the team.\n- Badge\n- Laptop"));
+  solution_code: |
+    function parse(text) {
+      const elements = [];
+      let paragraph = [];
+      const flush = () => {
+        if (paragraph.length > 0) {
+          elements.push({ type: "NarrativeText", text: paragraph.join(" ") });
+          paragraph = [];
+        }
+      };
+      for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trim();
+        const title = line.match(/^#{1,6}\s+(.+)$/);
+        const item = line.match(/^(?:[-*]|\d+\.)\s+(.+)$/);
+        if (line === "") {
+          flush();
+        } else if (title) {
+          flush();
+          elements.push({ type: "Title", text: title[1].trim() });
+        } else if (item) {
+          flush();
+          elements.push({ type: "ListItem", text: item[1].trim() });
+        } else {
+          paragraph.push(line);
+        }
+      }
+      flush();
+      return elements;
+    }
+
+    function keepTypes(elements, types) {
+      return elements.filter((element) => types.includes(element.type));
+    }
+
+    function attachSections(elements) {
+      let section = null;
+      return elements.map((element) => {
+        if (element.type === "Title") section = element.text;
+        return Object.assign({}, element, { section });
+      });
+    }
+  tests:
+    - name: "parse returns an empty list for empty or blank text"
+      expr: '["", "  \n\n "].map((t) => parse(t))'
+      expected: [[], []]
+    - name: "parse keeps titles, paragraphs and list items in reading order"
+      expr: 'parse("# Handbook\nWelcome to the team.\n- Badge\n- Laptop")'
+      expected:
+        - {type: "Title", text: "Handbook"}
+        - {type: "NarrativeText", text: "Welcome to the team."}
+        - {type: "ListItem", text: "Badge"}
+        - {type: "ListItem", text: "Laptop"}
+    - name: "parse joins hand-wrapped lines into one paragraph and splits paragraphs at blank lines"
+      expr: 'parse("This sentence\nwraps over\nthree lines.\n\nNew paragraph.")'
+      expected:
+        - {type: "NarrativeText", text: "This sentence wraps over three lines."}
+        - {type: "NarrativeText", text: "New paragraph."}
+    - name: "parse understands dash, star and numbered list markers"
+      expr: 'parse("- a\n* b\n1. c\n22. d").map((e) => e.type + ":" + e.text)'
+      expected: ["ListItem:a", "ListItem:b", "ListItem:c", "ListItem:d"]
+    - name: "parse ends a paragraph at a heading"
+      expr: 'parse("Intro text\n## Details\nMore text")'
+      expected:
+        - {type: "NarrativeText", text: "Intro text"}
+        - {type: "Title", text: "Details"}
+        - {type: "NarrativeText", text: "More text"}
+    - name: "parse does not mistake a hashtag, a negative number or a decimal for markup"
+      expr: 'parse("#hashtag\n-5 degrees\n1.5 million users")'
+      expected:
+        - {type: "NarrativeText", text: "#hashtag -5 degrees 1.5 million users"}
+    - name: "keepTypes keeps only the requested types and preserves order"
+      expr: 'keepTypes([{type: "Title", text: "A"}, {type: "NarrativeText", text: "B"}, {type: "ListItem", text: "C"}], ["Title", "ListItem"])'
+      expected:
+        - {type: "Title", text: "A"}
+        - {type: "ListItem", text: "C"}
+    - name: "attachSections follows the most recent title, with null before the first"
+      expr: 'attachSections([{type: "NarrativeText", text: "intro"}, {type: "Title", text: "A"}, {type: "NarrativeText", text: "x"}, {type: "Title", text: "B"}, {type: "ListItem", text: "y"}]).map((e) => e.section)'
+      expected: [null, "A", "A", "B", "B"]
+    - name: "attachSections keeps type and text and does not change its input"
+      expr: '(function () { const input = [{type: "ListItem", text: "x"}]; const out = attachSections(input); return [out, input]; })()'
+      expected:
+        - [{type: "ListItem", text: "x", section: null}]
+        - [{type: "ListItem", text: "x"}]
+  hints:
+    - "For `parse`, loop over `text.split(/\\r?\\n/)`, trim each line, and keep a `paragraph` array of the lines collected so far. Write a small `flush` helper that, if the array is not empty, pushes one `NarrativeText` made with `paragraph.join(\" \")` and empties it."
+    - "To recognise lines, use regular expressions on the trimmed line: a title is `/^#{1,6}\\s+(.+)$/` and a list item is `/^(?:[-*]|\\d+\\.)\\s+(.+)$/`. The required whitespace after the marker is why `#hashtag`, `-5` and `1.5` are NOT markup. For a blank line, a title or a list item, call `flush()` first."
+    - "`keepTypes` is a one-liner with `filter` and `Array.prototype.includes`. For `attachSections`, keep a `section` variable that starts as `null`, update it when you see a `Title`, and return a new object for each element with `Object.assign({}, element, { section })` so the input is not mutated."
+    - "Order inside the `parse` loop: blank line -> `flush()`; title match -> `flush()`, then push `{type: \"Title\", text: match[1]}`; list match -> `flush()`, then push a `ListItem`; otherwise push the trimmed line onto `paragraph`. Call `flush()` once more after the loop so the last paragraph is not lost."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Every later RAG step works on what parsing produced. A parser that returns **typed elements in the right order** lets you keep titles and body text, drop noise, and remember which section a passage belongs to. You will build the idea in three pieces:
+
+        1. **`parse`** turns marked-up text into `Title`, `NarrativeText` and `ListItem` elements.
+        2. **`keepTypes`** filters elements by type.
+        3. **`attachSections`** records the heading each element sits under, which is useful for chunking and for citations.
+    - title: "Background: elements and their types"
+      body_md: |
+        Parsing libraries such as Unstructured partition a document into a list of **elements**, each with a type, some text and metadata. Their types include `Title`, `NarrativeText` (well-formed sentences, excluding titles, headers, footers and captions), `ListItem`, `Table`, `Header`, `Footer`, `PageBreak` and more. Because each piece is labelled, you can filter by type, for example keeping narrative text and dropping footers.
+
+        Typed elements also help later steps: a `Title` is a natural place to start a new chunk, and the same library records hierarchy information in metadata so you can tell which heading an element sits under. Cleaning tools exist for common text problems too, such as grouping paragraphs that were broken into short lines for visual reasons, which is common in plain text files.
+
+        **Simplifications.** Real PDFs, scans and slide decks need layout analysis or OCR (text recognition from images) before any of this is possible, and layout analysis can still misorder multi-column pages. Your parser reads a clean toy markup. Your `NarrativeText` is "any plain paragraph", not a judgement about sentences, and `section` is a simple stand-in for real hierarchy metadata.
+    - title: "Approach"
+      body_md: |
+        **`parse`**: process one line at a time, with a **paragraph buffer**.
+
+        ```text
+        blank line        -> flush the buffer into a NarrativeText
+        "# Title"         -> flush, then add a Title
+        "- item", "3. x"  -> flush, then add a ListItem
+        anything else     -> add the line to the buffer
+        end of text       -> flush once more
+        ```
+
+        Joining buffered lines with a single space repairs hand-wrapped text. Requiring a space after the marker keeps `#hashtag`, `-5 degrees` and `1.5 million` as ordinary text.
+
+        **`keepTypes`**: a filter that checks the element's type against the list.
+
+        **`attachSections`**: walk the elements once, remember the latest title, and return **copies** with the extra `section` field so the original list is untouched.
+    - title: "Check your own output"
+      body_md: |
+        Whatever parser you use, read some of its output by eye, especially for messy inputs. A quick look finds problems (a footer repeated everywhere, columns read straight across, a table flattened) that otherwise show up later as mysterious bad answers. Use `console.log` and **Run** to look at your parser's output before pressing **Check answer**.
+
+steps: []

@@ -1,0 +1,162 @@
+id: hyde-lab
+title: "Search with a hypothetical answer"
+concept_id: hyde
+intro_md: |
+  HyDE searches with the embedding of a *hypothetical answer* instead of the embedding of the question. In the sandbox on the right you will build that query vector as an average, and retrieve with it by inner product, on **hand-written toy vectors**.
+  Your JavaScript runs in your browser only. No language model or embedding model is involved: the numbers are made up to show the mechanics.
+sandbox:
+  language: javascript
+  task_md: |
+    Write **`meanVector`**, **`dot`**, **`hydeQueryVector`** and **`retrieve`**. Press **Check answer** to run the tests; press **Run** to compare the plain query with the HyDE query and see your `console.log` output.
+  starter_code: |
+    // HyDE on toy vectors. Every vector is a plain array of numbers, e.g. [0.8, 0.2].
+    // In real HyDE the hypothetical documents are written by a language model and embedded by an
+    // embedding model. Here you are simply given their vectors.
+
+    // Step 1. Component-wise average of a list of vectors.
+    // meanVector([[1, 2], [3, 4]]) -> [2, 3]. An empty list gives [].
+    function meanVector(vectors) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. Inner product (dot product) of two vectors of the same length.
+    // dot([1, 2], [3, 4]) -> 1*3 + 2*4 = 11
+    function dot(a, b) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. Build the HyDE query vector: the average of the hypothetical-document vectors.
+    // If includeQuery is true, the original query vector is averaged in as one more member.
+    function hydeQueryVector(hypotheticals, queryVec, includeQuery) {
+      // TODO
+      return [];
+    }
+
+    // Step 4. Return the ids of the k documents with the highest dot product with queryVec,
+    // best first. Equal scores keep the order of `docs`. docs look like [{ id: "d1", vec: [..] }, ...]
+    function retrieve(queryVec, docs, k) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const docs = [
+      { id: "d1", vec: [0.9, 0.1] },
+      { id: "d2", vec: [0.1, 0.9] },
+      { id: "d3", vec: [0.7, 0.7] },
+    ];
+    console.log(retrieve([0.3, 0.5], docs, 3));
+  solution_code: |
+    function meanVector(vectors) {
+      if (vectors.length === 0) return [];
+      const sum = new Array(vectors[0].length).fill(0);
+      for (const vector of vectors) {
+        for (let i = 0; i < vector.length; i++) sum[i] += vector[i];
+      }
+      return sum.map((total) => total / vectors.length);
+    }
+
+    function dot(a, b) {
+      let total = 0;
+      for (let i = 0; i < a.length; i++) total += a[i] * b[i];
+      return total;
+    }
+
+    function hydeQueryVector(hypotheticals, queryVec, includeQuery) {
+      return meanVector(includeQuery ? [...hypotheticals, queryVec] : hypotheticals);
+    }
+
+    function retrieve(queryVec, docs, k) {
+      return docs
+        .map((doc, index) => ({ id: doc.id, score: dot(queryVec, doc.vec), index }))
+        .sort((a, b) => b.score - a.score || a.index - b.index)
+        .slice(0, k)
+        .map((item) => item.id);
+    }
+  tests:
+    - name: "meanVector averages each component"
+      expr: 'meanVector([[1, 2], [3, 4]])'
+      expected: [2, 3]
+    - name: "meanVector of an empty list is an empty vector"
+      expr: 'meanVector([])'
+      expected: []
+    - name: "dot multiplies component by component and adds up"
+      expr: 'dot([1, 2], [3, 4])'
+      expected: 11
+    - name: "hydeQueryVector averages only the hypothetical documents"
+      expr: 'hydeQueryVector([[0.8, 0.2], [0.9, 0.0]], [0.3, 0.5], false)'
+      expected: [0.85, 0.1]
+    - name: "hydeQueryVector can include the original query as one more member"
+      expr: 'hydeQueryVector([[1, 0], [0, 1]], [2, 2], true)'
+      expected: [1, 1]
+    - name: "retrieve with the raw question vector ranks the answering document last"
+      expr: 'retrieve([0.3, 0.5], [{id:"d1",vec:[0.9,0.1]},{id:"d2",vec:[0.1,0.9]},{id:"d3",vec:[0.7,0.7]}], 3)'
+      expected: ["d3", "d2", "d1"]
+    - name: "retrieve with the HyDE vector brings the answering document to the top"
+      expr: 'retrieve(hydeQueryVector([[0.8, 0.2], [0.9, 0.0]], [0.3, 0.5], false), [{id:"d1",vec:[0.9,0.1]},{id:"d2",vec:[0.1,0.9]},{id:"d3",vec:[0.7,0.7]}], 2)'
+      expected: ["d1", "d3"]
+    - name: "including the question vector pulls the ranking back toward the question"
+      expr: 'retrieve(hydeQueryVector([[0.8, 0.2], [0.9, 0.0]], [0.3, 0.5], true), [{id:"d1",vec:[0.9,0.1]},{id:"d2",vec:[0.1,0.9]},{id:"d3",vec:[0.7,0.7]}], 2)'
+      expected: ["d3", "d1"]
+    - name: "retrieve keeps the docs order on ties and copes with a large k"
+      expr: 'retrieve([1, 0], [{id:"x",vec:[1,0]},{id:"y",vec:[1,0]}], 5)'
+      expected: ["x", "y"]
+  hints:
+    - "Build it bottom-up. `meanVector` and `dot` are plain loops over components. `hydeQueryVector` is a thin layer on top of `meanVector`. `retrieve` scores every document with `dot`, sorts, and keeps the first `k` ids."
+    - "`meanVector`: return `[]` for an empty list. Otherwise make a `sum` array of zeros as long as the first vector, add every vector into it component by component, and divide each total by `vectors.length`. `dot`: add `a[i] * b[i]` for every position `i`."
+    - "`hydeQueryVector`: when `includeQuery` is true, average the list `[...hypotheticals, queryVec]` (so every member gets weight 1/(N+1)); otherwise average `hypotheticals` alone."
+    - "`retrieve`: `map` each doc to `{ id: doc.id, score: dot(queryVec, doc.vec), index }`, `sort` with `(a, b) => b.score - a.score || a.index - b.index` (the `index` makes ties keep the original order), `slice(0, k)`, then `map` back to ids."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A question ("why does my container keep restarting?") and the passage that answers it ("a container that exceeds its memory limit is killed and restarted...") are written very differently, so their embeddings can sit far apart. **HyDE** (Hypothetical Document Embeddings) works around this: a language model writes a short, *imaginary* answer, and the search uses **that** text's embedding as the query vector.
+
+        You will build the numeric core of HyDE: average the hypothetical-document vectors into one query vector, then rank real documents by inner product against it.
+    - title: "Background: what the HyDE paper says"
+      body_md: |
+        In the paper by Gao, Ma, Lin and Callan, an instruction-following language model is asked to write a document that answers the query. The document is not real and may contain false details; it only has to capture a relevance pattern. An encoder embeds it, and the resulting vector is used to find similar **real** documents in the corpus embedding space. The authors argue that the encoder's compression filters out much of the invented detail.
+
+        The paper samples several hypothetical documents and averages their vectors: `(v1 + ... + vN) / N`. It also describes a variant that adds the query's own vector as one more member, so each of the N+1 vectors gets weight `1/(N+1)`. Retrieval uses the inner product of vectors. LlamaIndex exposes the same idea through an `include_original` option.
+
+        **Simplifications made here:** the vectors are tiny, hand-written 2-D numbers, not real embeddings, and nothing is generated. We simply decide that `d1` is the document that answers the question. A real pipeline also needs the generation call (extra latency and cost) and the same embedding model that indexed the documents. Do not read the toy ranking as evidence of how well HyDE performs; the paper reports results on real benchmarks.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`meanVector`**: add the vectors component by component, then divide by how many there are.
+        2. **`dot`**: multiply matching components and add.
+        3. **`hydeQueryVector`**: reuse `meanVector`, optionally with the query vector included.
+        4. **`retrieve`**: score every document, sort best first (ties keep the original order), keep `k`.
+
+        Then press Run and compare. With the plain question vector `[0.3, 0.5]` the document `d3` ranks first and `d1` last. Averaging the two hypothetical vectors gives `[0.85, 0.1]`, which points toward `d1`. The hypothetical documents only **steer** the search: what you return are real documents.
+    - title: "What the last two tests show"
+      body_md: |
+        When the question vector joins the average, it drags the query vector back toward the question's own region, and `d3` edges ahead of `d1` again (0.630 against 0.623). In this toy that is the price of keeping the question in the mix. Whether it helps in a real system depends on your data, so measure both options.
+steps:
+  - id: what-is-embedded
+    prompt: "Name what HyDE embeds in place of the question."
+    question:
+      id: q-lab-hyde-1
+      type: fill_blank
+      prompt: "In HyDE, a language model writes a ___ document, and that text is embedded and used to search."
+      accepted: [hypothetical, fake, imaginary, "hypothetical answer"]
+    mock_output: |
+      > question: "why does my pod keep restarting?"
+      > hypothetical document (may contain errors): "A container that exceeds its memory limit is killed and restarted ..."
+      > embed the hypothetical document -> search the corpus -> real chunks
+      > (scripted illustration; no real model ran)
+  - id: order-hyde
+    prompt: "Put the HyDE retrieval steps in order."
+    question:
+      id: q-lab-hyde-2
+      type: ordering
+      prompt: "Arrange the steps of HyDE retrieval."
+      items:
+        - "Sample several hypothetical documents for the question"
+        - "Embed each hypothetical document"
+        - "Average the vectors into one query vector"
+        - "Rank real chunk vectors by inner product with it"
+    mock_output: |
+      > hypothetical vectors: [0.8, 0.2] and [0.9, 0.0]
+      > average:             [0.85, 0.1]
+      > (illustrative toy vectors)

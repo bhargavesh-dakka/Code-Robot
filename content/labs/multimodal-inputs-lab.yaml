@@ -1,0 +1,137 @@
+id: multimodal-inputs-lab
+title: "Build and validate a mixed message"
+concept_id: multimodal-inputs
+intro_md: |
+  A multimodal request is a message made of typed parts: some images and some text. You will build that structure and write a validator that catches mistakes before you spend a request on them.
+  The structure is a **generic teaching format**, not any one provider's exact API, and nothing is sent anywhere. Write your JavaScript in the sandbox on the right; it runs only in your browser.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`imagePart`**, **`buildUserMessage`** and **`validateMessage`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // Generic message format used in this exercise (not a real vendor API):
+    //   text part:  { type: "text", text: "..." }
+    //   image part: { type: "image", source: { kind: "url" | "base64" | "file_id", value: "..." } }
+    //   message:    { role: "user", content: [ ...parts ] }
+
+    // Step 1. Build one image part.
+    // imagePart("url", "https://x/a.png")
+    //   -> { type: "image", source: { kind: "url", value: "https://x/a.png" } }
+    function imagePart(kind, value) {
+      // TODO
+      return {};
+    }
+
+    // Step 2. Build a user message from a list of images and a question.
+    // `images` is a list of { kind, value }. Put ALL image parts first, in the given
+    // order, then ONE text part holding the question (image-then-text order).
+    function buildUserMessage(images, question) {
+      // TODO
+      return {};
+    }
+
+    // Step 3. Validate a message. Return a list of error strings (empty list = valid),
+    // in this order:
+    //  - If content is missing, not an array, or empty: return ["content is empty"] and stop.
+    //  - Then for each part, by index i, add at most one error:
+    //      text part whose text is empty or only spaces -> "part i: text is empty"
+    //      image part whose source kind is not url/base64/file_id -> 'part i: unknown image source "KIND"'
+    //      any other type -> 'part i: unknown part type "TYPE"'
+    //  - Finally, if the number of image parts is more than maxImages:
+    //      "too many images: N (max M)"
+    function validateMessage(message, maxImages) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const message = buildUserMessage([{ kind: "url", value: "https://x/chart.png" }], "What trend is shown?");
+    console.log(JSON.stringify(message));
+    console.log(validateMessage(message, 2));
+  solution_code: |
+    function imagePart(kind, value) {
+      return { type: "image", source: { kind: kind, value: value } };
+    }
+
+    function buildUserMessage(images, question) {
+      const content = images.map((image) => imagePart(image.kind, image.value));
+      content.push({ type: "text", text: question });
+      return { role: "user", content: content };
+    }
+
+    function validateMessage(message, maxImages) {
+      const errors = [];
+      if (!message || !Array.isArray(message.content) || message.content.length === 0) {
+        return ["content is empty"];
+      }
+      let imageCount = 0;
+      message.content.forEach((part, i) => {
+        if (part.type === "text") {
+          if (!part.text || part.text.trim() === "") errors.push("part " + i + ": text is empty");
+        } else if (part.type === "image") {
+          imageCount += 1;
+          const kind = part.source ? part.source.kind : undefined;
+          if (!["url", "base64", "file_id"].includes(kind)) {
+            errors.push("part " + i + ': unknown image source "' + kind + '"');
+          }
+        } else {
+          errors.push("part " + i + ': unknown part type "' + part.type + '"');
+        }
+      });
+      if (imageCount > maxImages) {
+        errors.push("too many images: " + imageCount + " (max " + maxImages + ")");
+      }
+      return errors;
+    }
+  tests:
+    - name: "imagePart wraps the kind and value in a source object"
+      expr: 'imagePart("url", "https://x/a.png")'
+      expected: {"type": "image", "source": {"kind": "url", "value": "https://x/a.png"}}
+    - name: "buildUserMessage puts the images first and the question last"
+      expr: 'buildUserMessage([{ kind: "url", value: "a.png" }, { kind: "base64", value: "AAA" }], "Compare these")'
+      expected: {"role": "user", "content": [{"type": "image", "source": {"kind": "url", "value": "a.png"}}, {"type": "image", "source": {"kind": "base64", "value": "AAA"}}, {"type": "text", "text": "Compare these"}]}
+    - name: "buildUserMessage with no images holds only the text part"
+      expr: 'buildUserMessage([], "Hello")'
+      expected: {"role": "user", "content": [{"type": "text", "text": "Hello"}]}
+    - name: "validateMessage accepts a well-formed message"
+      expr: 'validateMessage(buildUserMessage([{ kind: "file_id", value: "file_1" }], "Describe it"), 2)'
+      expected: []
+    - name: "validateMessage reports empty content"
+      expr: 'validateMessage({ role: "user", content: [] }, 2)'
+      expected: ["content is empty"]
+    - name: "validateMessage reports a blank text part by index"
+      expr: 'validateMessage({ role: "user", content: [{ type: "image", source: { kind: "url", value: "a" } }, { type: "text", text: "   " }] }, 2)'
+      expected: ["part 1: text is empty"]
+    - name: "validateMessage reports an unknown image source kind"
+      expr: 'validateMessage({ role: "user", content: [{ type: "image", source: { kind: "ftp", value: "a" } }] }, 2)'
+      expected: ["part 0: unknown image source \"ftp\""]
+    - name: "validateMessage reports an unknown part type"
+      expr: 'validateMessage({ role: "user", content: [{ type: "audio", data: "x" }] }, 2)'
+      expected: ["part 0: unknown part type \"audio\""]
+    - name: "validateMessage lists part errors before the image-count error"
+      expr: 'validateMessage({ role: "user", content: [{ type: "image", source: { kind: "url", value: "a" } }, { type: "image", source: { kind: "url", value: "b" } }, { type: "image", source: { kind: "url", value: "c" } }, { type: "text", text: "" }] }, 2)'
+      expected: ["part 3: text is empty", "too many images: 3 (max 2)"]
+  hints:
+    - "`imagePart` and `buildUserMessage` are just object shapes. In `buildUserMessage`, map each `{ kind, value }` in `images` to an image part with `imagePart`, then add the text part after them."
+    - "In `validateMessage`, first handle the empty case and return early. Then loop over `message.content` with its index (`forEach((part, i) => ...)`) and look at `part.type`."
+    - "Keep a counter of image parts while you loop. Check the source kind with `[\"url\", \"base64\", \"file_id\"].includes(kind)`. Build messages like `\"part \" + i + \": text is empty\"`."
+    - "After the loop, compare your image counter with `maxImages` and push `\"too many images: \" + count + \" (max \" + maxImages + \")\"` last, so part errors come first. Return the errors array."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A multimodal prompt is **a list of typed parts**, not a single string. You will build that list (`imagePart`, `buildUserMessage`) and then write the checks a real application should run before sending a request (`validateMessage`).
+    - title: "Background: parts, sources and ordering"
+      body_md: |
+        An image can be supplied as a **URL**, as **base64** data embedded in the request, or as a **file ID** from an upload. Both Anthropic and OpenAI document these three options. Anthropic also suggests, where your use case allows, putting images **before** the text; your `buildUserMessage` follows that order.
+
+        Images become tokens that are billed and rate-limited, and providers limit how many images and how large a request you may send. That is why the validator also checks an image count.
+
+        **Simplification:** the part names (`text`, `image`) and the `source: { kind, value }` shape are invented for this exercise. Real APIs use their own field names (for example `input_image` in OpenAI's Responses API), so always follow the docs of the API you call.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`imagePart`** returns an object with `type: "image"` and a nested `source`.
+        2. **`buildUserMessage`**: turn every image into a part, append the text part, and wrap them in `{ role: "user", content }`.
+        3. **`validateMessage`** works in three phases: bail out on empty content; check each part and collect errors; finally check the image count. Return the errors in that order so the output is predictable.
+        4. Test your validator on the message you built yourself: a message from `buildUserMessage` with a real question should give `[]`.
+steps: []

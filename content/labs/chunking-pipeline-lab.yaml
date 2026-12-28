@@ -2,8 +2,145 @@ id: chunking-pipeline-lab
 title: "Chunking pipeline"
 concept_id: chunking-strategies
 intro_md: |
-  Walk a few documents through an ingestion pipeline, from raw files to stored vectors.
-  Everything shown here is a **scripted, illustrative example**: no real parser, embedding model or database is running, and the numbers are made up to show the idea.
+  Chunking cuts documents into pieces before they are embedded. Here you will write the sliding-window splitter yourself, prove it never loses text, and attach position metadata.
+  First answer three quick warm-up questions on the left (their outputs are **scripted, illustrative examples**: no real parser, embedding model or database is running), then write code in the sandbox on the right.
+  The sandbox runs your JavaScript for real, in your browser only. It splits on **words** with fixed windows, which is a simplified teaching version of real splitters.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`chunkWords`**, **`reassemble`** and **`chunkRecords`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // A sliding-window chunker. Sizes are counted in WORDS to keep the toy simple;
+    // real splitters count characters or tokens and prefer paragraph and sentence boundaries.
+
+    // Provided for you: the words of a text. Any run of whitespace separates words.
+    function words(text) {
+      const trimmed = text.trim();
+      return trimmed === "" ? [] : trimmed.split(/\s+/);
+    }
+
+    // Step 1. Cut `text` into chunks of at most `size` words. Each chunk starts
+    // `size - overlap` words after the previous one, so neighbours share `overlap` words.
+    // Stop as soon as a chunk reaches the last word (no extra chunk made only of repeats).
+    // Invalid settings (size < 1, overlap < 0, or overlap >= size) return [].
+    // Each chunk is a string of its words joined with single spaces.
+    function chunkWords(text, size, overlap) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. Prove nothing was lost: rebuild the text from the chunks.
+    // Keep the first chunk whole, drop the first `overlap` words of every later chunk,
+    // and join everything with single spaces.
+    function reassemble(chunks, overlap) {
+      // TODO
+      return "";
+    }
+
+    // Step 3. Like chunkWords, but return records you could store next to each vector:
+    // { id: source + "#" + index, source, start: index of the chunk's first word, text }
+    function chunkRecords(source, text, size, overlap) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    console.log(chunkWords("w1 w2 w3 w4 w5 w6 w7 w8 w9 w10", 4, 1));
+  solution_code: |
+    function words(text) {
+      const trimmed = text.trim();
+      return trimmed === "" ? [] : trimmed.split(/\s+/);
+    }
+
+    function chunkWords(text, size, overlap) {
+      const all = words(text);
+      if (all.length === 0 || size < 1 || overlap < 0 || overlap >= size) return [];
+      const step = size - overlap;
+      const chunks = [];
+      for (let start = 0; ; start += step) {
+        chunks.push(all.slice(start, start + size).join(" "));
+        if (start + size >= all.length) break;
+      }
+      return chunks;
+    }
+
+    function reassemble(chunks, overlap) {
+      const kept = [];
+      chunks.forEach((chunk, index) => {
+        const chunkWordsList = words(chunk);
+        kept.push(...(index === 0 ? chunkWordsList : chunkWordsList.slice(overlap)));
+      });
+      return kept.join(" ");
+    }
+
+    function chunkRecords(source, text, size, overlap) {
+      const step = size - overlap;
+      return chunkWords(text, size, overlap).map((chunk, index) => ({
+        id: source + "#" + index,
+        source: source,
+        start: index * step,
+        text: chunk
+      }));
+    }
+  tests:
+    - name: "chunkWords repeats the overlap words at the start of the next chunk"
+      expr: 'chunkWords("w1 w2 w3 w4 w5 w6 w7 w8 w9 w10", 4, 1)'
+      expected: ["w1 w2 w3 w4", "w4 w5 w6 w7", "w7 w8 w9 w10"]
+    - name: "chunkWords with no overlap keeps a short last chunk"
+      expr: 'chunkWords("a b c d e", 2, 0)'
+      expected: ["a b", "c d", "e"]
+    - name: "chunkWords returns one chunk when the text is shorter than the size"
+      expr: 'chunkWords("hello world", 5, 1)'
+      expected: ["hello world"]
+    - name: "chunkWords stops when a chunk reaches the end exactly"
+      expr: 'chunkWords("a b c d", 4, 1)'
+      expected: ["a b c d"]
+    - name: "chunkWords collapses extra spaces and newlines"
+      expr: 'chunkWords("  a   b\nc ", 2, 1)'
+      expected: ["a b", "b c"]
+    - name: "chunkWords returns an empty list for empty or blank text"
+      expr: '[chunkWords("", 3, 1), chunkWords("   ", 3, 1)]'
+      expected: [[], []]
+    - name: "chunkWords rejects an overlap that is not smaller than the size"
+      expr: '[chunkWords("a b c", 2, 2), chunkWords("a b c", 2, 3), chunkWords("a b c", 0, 0)]'
+      expected: [[], [], []]
+    - name: "reassemble rebuilds the original text from overlapping chunks"
+      expr: '[reassemble(["a b c", "c d e", "e f"], 1), reassemble(chunkWords("w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11", 4, 1), 1) === "w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11"]'
+      expected: ["a b c d e f", true]
+    - name: "chunkRecords stores source, id and the start word of each chunk"
+      expr: 'chunkRecords("handbook.pdf", "a b c d e", 3, 1)'
+      expected:
+        - {id: "handbook.pdf#0", source: "handbook.pdf", start: 0, text: "a b c"}
+        - {id: "handbook.pdf#1", source: "handbook.pdf", start: 2, text: "c d e"}
+  hints:
+    - "For `chunkWords`: get the words with the provided `words(text)`, return `[]` for the empty or invalid cases first, then compute `step = size - overlap`. Each chunk is `all.slice(start, start + size)` joined with `\" \"`."
+    - "Loop with `start` going 0, step, 2*step, ... Push a chunk, then stop as soon as `start + size >= all.length`: that chunk already contains the last word, and another window would only repeat words."
+    - "`reassemble`: loop over the chunks with their index. Split each chunk into words with `words(chunk)`. Keep all of them for index 0, and `slice(overlap)` for every later chunk. Join all kept words with a space."
+    - "`chunkRecords`: reuse `chunkWords`, then `map((chunk, index) => ({ id: source + \"#\" + index, source, start: index * (size - overlap), text: chunk }))`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A retriever can only return whole chunks, so how you cut decides what the model can see. In this exercise you build the simplest useful splitter, a **sliding window with overlap**, and then check two properties every splitter should have:
+
+        1. It never loses text.
+        2. It records where each chunk came from.
+    - title: "Background: size, overlap and metadata"
+      body_md: |
+        - **Chunk size** is the maximum length of a chunk. Here it is counted in words; real splitters count characters or tokens.
+        - **Overlap** repeats a little text between neighbours so an idea that straddles a boundary still appears whole in at least one chunk. LangChain's chunking guide suggests 10% to 20% of the chunk size as a starting point.
+        - Each chunk starts `size - overlap` units after the previous one. If overlap were equal to or larger than size, the window would never move forward, so the function must reject it.
+        - Store **metadata** (source and position) with every chunk so you can filter, cite and restore order later.
+
+        **Simplifications here:** fixed windows on words only. Real splitters (for example LangChain's recursive splitter or Unstructured's element-based chunking) prefer natural boundaries such as paragraphs and sentences, so their chunk sizes vary.
+    - title: "Approach"
+      body_md: |
+        1. **`chunkWords`**: guard the invalid cases, then slide a window of `size` words forward by `size - overlap`. Decide when to stop: the moment a window reaches the last word.
+        2. **`reassemble`**: undo the overlap by dropping the repeated words from every chunk except the first. If this does not return the original text, your splitter lost or duplicated something.
+        3. **`chunkRecords`**: the same chunks, wrapped in records with an id, the source and the index of the first word.
+
+        Work one example by hand first: 10 words, size 4, overlap 1 gives a step of 3, so chunks start at words 0, 3 and 6. Why is there no fourth chunk starting at word 9?
+
 steps:
   - id: order-the-ingestion-pipeline
     prompt: "Put the ingestion pipeline in the right order."

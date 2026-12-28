@@ -1,0 +1,154 @@
+id: hnsw-indexes-lab
+title: "Walk the proximity graph"
+concept_id: hnsw-indexes
+intro_md: |
+  HNSW answers nearest-neighbour queries by walking a graph instead of comparing the query with every vector. In the sandbox on the right you will implement that walk on a tiny hand-built graph, see it get stuck in a dead end, and then add a second, sparser layer on top.
+  Your JavaScript runs in your browser only. This is a teaching simplification, not a real index.
+sandbox:
+  language: javascript
+  task_md: |
+    Write **`dist`**, **`greedyWalk`**, **`bruteForceNearest`** and **`layeredSearch`**. Press **Check answer** to run the tests; press **Run** to try a walk and see your `console.log` output.
+  starter_code: |
+    // Toy proximity graph. `points` maps an id to a vector, e.g. { A: [0, 0], B: [1, 0] }.
+    // `neighbors` maps an id to the ids it has links to, e.g. { A: ["B"], B: ["A", "C"] }.
+
+    // Step 1. Euclidean distance between two vectors of the same length.
+    // dist([0, 0], [3, 4]) -> 5
+    function dist(a, b) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. Greedy walk on ONE layer. Start at `entry`. Look at its neighbors and find the one
+    // closest to `query`. If it is strictly closer than the current node, move there and repeat;
+    // otherwise stop. If several neighbors tie, take the first one in the neighbors list.
+    // Return the list of visited ids, starting with `entry`.
+    function greedyWalk(points, neighbors, entry, query) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Exact search: compare the query with EVERY point and return the id of the closest.
+    // On a distance tie, the first id in the object wins.
+    function bruteForceNearest(points, query) {
+      // TODO
+      return null;
+    }
+
+    // Step 4. Layered search. `layers` is a list of neighbor maps ordered from the TOP (sparse)
+    // layer down to the BOTTOM (dense) layer. Walk the top layer from `entry`; start each lower
+    // layer's walk at the node where the previous walk ended.
+    // Return the list of paths, one per layer, top first.
+    function layeredSearch(points, layers, entry, query) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const points = { A: [0, 0], B: [1, 0], C: [2, 0], D: [3, 0] };
+    const links = { A: ["B"], B: ["A", "C"], C: ["B", "D"], D: ["C"] };
+    console.log(greedyWalk(points, links, "A", [2.9, 0]));
+  solution_code: |
+    function dist(a, b) {
+      let sum = 0;
+      for (let i = 0; i < a.length; i++) {
+        sum += (a[i] - b[i]) ** 2;
+      }
+      return Math.sqrt(sum);
+    }
+
+    function greedyWalk(points, neighbors, entry, query) {
+      const path = [entry];
+      let current = entry;
+      while (true) {
+        let best = current;
+        let bestDistance = dist(points[current], query);
+        for (const id of neighbors[current] || []) {
+          const d = dist(points[id], query);
+          if (d < bestDistance) {
+            best = id;
+            bestDistance = d;
+          }
+        }
+        if (best === current) return path;
+        path.push(best);
+        current = best;
+      }
+    }
+
+    function bruteForceNearest(points, query) {
+      let best = null;
+      let bestDistance = Infinity;
+      for (const id of Object.keys(points)) {
+        const d = dist(points[id], query);
+        if (d < bestDistance) {
+          best = id;
+          bestDistance = d;
+        }
+      }
+      return best;
+    }
+
+    function layeredSearch(points, layers, entry, query) {
+      const paths = [];
+      let start = entry;
+      for (const neighbors of layers) {
+        const path = greedyWalk(points, neighbors, start, query);
+        paths.push(path);
+        start = path[path.length - 1];
+      }
+      return paths;
+    }
+  tests:
+    - name: "dist gives the 3-4-5 triangle distance"
+      expr: 'dist([0, 0], [3, 4])'
+      expected: 5
+    - name: "dist is 0 between identical vectors"
+      expr: 'dist([2, 2], [2, 2])'
+      expected: 0
+    - name: "greedyWalk hops along a chain toward the query"
+      expr: 'greedyWalk({A:[0,0],B:[1,0],C:[2,0],D:[3,0],E:[4,0],F:[5,0]}, {A:["B"],B:["A","C"],C:["B","D"],D:["C","E"],E:["D","F"],F:["E"]}, "A", [4.2, 0.1])'
+      expected: ["A", "B", "C", "D", "E"]
+    - name: "greedyWalk stops at once when the entry is already closest"
+      expr: 'greedyWalk({A:[0,0],B:[1,0],C:[2,0],D:[3,0],E:[4,0],F:[5,0]}, {A:["B"],B:["A","C"],C:["B","D"],D:["C","E"],E:["D","F"],F:["E"]}, "E", [4.2, 0.1])'
+      expected: ["E"]
+    - name: "greedyWalk handles a node with no neighbors"
+      expr: 'greedyWalk({A:[0,0]}, {A:[]}, "A", [5, 5])'
+      expected: ["A"]
+    - name: "greedyWalk can get stuck in a local minimum"
+      expr: 'greedyWalk({U:[0,0],V:[4,0],W:[2,0],Z:[10,0]}, {U:["V"],V:["U","W"],W:["V","Z"],Z:["W"]}, "U", [10, 0])'
+      expected: ["U", "V"]
+    - name: "bruteForceNearest finds the point the walk missed"
+      expr: 'bruteForceNearest({U:[0,0],V:[4,0],W:[2,0],Z:[10,0]}, [10, 0])'
+      expected: "Z"
+    - name: "layeredSearch takes long hops on the top layer, then refines below"
+      expr: 'layeredSearch({A:[0,0],B:[1,0],C:[2,0],D:[3,0],E:[4,0],F:[5,0]}, [{A:["C"],C:["A","E"],E:["C"]}, {A:["B"],B:["A","C"],C:["B","D"],D:["C","E"],E:["D","F"],F:["E"]}], "A", [4.2, 0.1])'
+      expected: [["A", "C", "E"], ["E"]]
+    - name: "layeredSearch with a single layer is just greedyWalk"
+      expr: 'layeredSearch({A:[0,0],B:[1,0],C:[2,0],D:[3,0],E:[4,0],F:[5,0]}, [{A:["B"],B:["A","C"],C:["B","D"],D:["C","E"],E:["D","F"],F:["E"]}], "A", [4.2, 0.1])'
+      expected: [["A", "B", "C", "D", "E"]]
+  hints:
+    - "`dist`: add up the squared differences of each coordinate with a loop, then take `Math.sqrt` of the sum."
+    - "`greedyWalk`: keep a `path` array and a `current` node. Inside a `while (true)` loop, compute the current node's distance to the query, then scan `neighbors[current]` for any neighbor with a strictly smaller distance, remembering the best one. Use `|| []` in case a node has no entry."
+    - "If no neighbor beat the current node, `return path`. Otherwise push the best neighbor onto the path and make it the new `current`. Strict \"smaller than\" guarantees the walk always ends."
+    - "`bruteForceNearest` is the same \"keep the smallest distance so far\" scan, but over `Object.keys(points)`. `layeredSearch` loops over `layers`: run `greedyWalk` from `start`, push the path, then set `start` to the last id of that path."
+  guide:
+    - title: "The goal"
+      body_md: |
+        **Exact** nearest-neighbour search compares the query with every stored vector, which gets slow for millions of vectors. **HNSW** (Hierarchical Navigable Small World) is an **approximate** index: every vector is linked to a few nearby vectors, forming a **proximity graph**, and a search walks the graph toward the query instead of scanning everything.
+
+        You will build that walk, see why it is only approximate, and add the layered speed-up that gives HNSW its name.
+    - title: "Background: what the HNSW paper describes"
+      body_md: |
+        In the original paper, the index is a **multi-layer** structure of proximity graphs. Every vector lives in the bottom layer; each vector is also assigned a maximum layer at random with exponentially decaying probability, so upper layers contain few vectors and have long-range links. A search starts at an entry point in the top layer and **greedily** moves to whichever neighbor is closest to the query until none is closer (a *local minimum*). It then drops to the next layer, starting from that node, and repeats. At the bottom layer the search keeps a dynamic candidate list whose size is the parameter `ef` (called `ef_search` in pgvector) before returning the `k` best.
+
+        Because a greedy walk can stop at a local minimum, the answer is not guaranteed to be the true nearest neighbour. That is why the index trades some recall for speed, and why a larger `ef` improves recall at the cost of time.
+
+        **Simplifications made here:** the toy graphs are hand-written (a real index builds them with insertion heuristics), distances are Euclidean on 2-D points, and every layer uses a candidate list of size 1 (`ef = 1`), so the bottom layer is a plain greedy walk. Real HNSW keeps `ef` candidates at the bottom layer instead of following a single path, so it explores more of the neighbourhood.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`dist`**: Euclidean distance.
+        2. **`greedyWalk`**: from the current node, scan its neighbors, remember the closest one, and move only if it is *strictly* closer. The path you return is the list of nodes you stood on.
+        3. **`bruteForceNearest`**: the exact baseline. Compare it with the walk's last node to see when the walk was fooled. In the dead-end test the walk stops at `V` while the true nearest point is `Z`.
+        4. **`layeredSearch`**: run `greedyWalk` on each layer, from top to bottom, feeding the end of one walk into the next. In the test, the top layer jumps `A -> C -> E` in two hops, and the dense bottom layer only has to confirm `E`. A flat chain needs four hops to get there.
+steps: []

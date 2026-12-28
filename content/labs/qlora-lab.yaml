@@ -1,0 +1,123 @@
+id: qlora-lab
+title: "QLoRA weight-memory estimator"
+concept_id: qlora
+intro_md: |
+  You will build a small calculator for the memory that a model's **weights** need at 16 bits and at 4 bits, including the extra memory the 4-bit scales cost and how double quantization shrinks it.
+  This is a **toy estimate** from formulas, not a measurement of a real model, and it covers only the weights. The sandbox runs your JavaScript only in your browser.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`effectiveBits`**, **`doubleQuantBits`**, **`weightBytes`** and **`qloraBytes`**.
+    Press **Run** to try them with `console.log`, and **Check answer** to run the tests.
+  starter_code: |
+    // Weight memory estimates. Memory in bytes = parameters * bitsPerParameter / 8.
+
+    // Step 1. Bits per parameter when weights are stored in `bits` bits and every block of
+    // `blockSize` weights shares one quantization constant of `constBits` bits.
+    // If blockSize is 0 there are no constants, so the answer is just `bits`.
+    function effectiveBits(bits, blockSize, constBits) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. Double quantization: the constants are quantized AGAIN to `secondBits` bits,
+    // in blocks of `secondBlock` constants, and each second-level block keeps one
+    // constBits-bit constant. Return the new bits per parameter.
+    function doubleQuantBits(bits, blockSize, constBits, secondBits, secondBlock) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. Bytes needed to store `params` parameters at `bitsPerParam` bits each.
+    function weightBytes(params, bitsPerParam) {
+      // TODO
+      return 0;
+    }
+
+    // Step 4. QLoRA weight memory: the frozen base at baseBitsPerParam bits,
+    // plus the LoRA adapters, which we assume stay in 16 bits.
+    function qloraBytes(baseParams, baseBitsPerParam, adapterParams) {
+      // TODO
+      return 0;
+    }
+
+    console.log(weightBytes(7e9, 16));
+  solution_code: |
+    function effectiveBits(bits, blockSize, constBits) {
+      return blockSize > 0 ? bits + constBits / blockSize : bits;
+    }
+
+    function doubleQuantBits(bits, blockSize, constBits, secondBits, secondBlock) {
+      return bits + secondBits / blockSize + constBits / (blockSize * secondBlock);
+    }
+
+    function weightBytes(params, bitsPerParam) {
+      return (params * bitsPerParam) / 8;
+    }
+
+    function qloraBytes(baseParams, baseBitsPerParam, adapterParams) {
+      return weightBytes(baseParams, baseBitsPerParam) + weightBytes(adapterParams, 16);
+    }
+  tests:
+    - name: "effectiveBits adds the scale overhead of each block"
+      expr: 'effectiveBits(4, 64, 32)'
+      expected: 4.5
+    - name: "effectiveBits has no overhead without blocks"
+      expr: 'effectiveBits(16, 0, 0)'
+      expected: 16
+    - name: "doubleQuantBits shrinks the overhead of the constants"
+      expr: 'doubleQuantBits(4, 64, 32, 8, 256)'
+      expected: 4.126953125
+    - name: "double quantization saves about 0.373 bits per parameter"
+      expr: 'effectiveBits(4, 64, 32) - doubleQuantBits(4, 64, 32, 8, 256)'
+      expected: 0.373046875
+    - name: "weightBytes for 7 billion parameters at 16 bits"
+      expr: 'weightBytes(7e9, 16)'
+      expected: 14000000000
+    - name: "weightBytes for 7 billion parameters at 4.5 bits"
+      expr: 'weightBytes(7e9, 4.5)'
+      expected: 3937500000
+    - name: "weightBytes is zero for zero parameters"
+      expr: 'weightBytes(0, 4)'
+      expected: 0
+    - name: "qloraBytes adds the 16-bit adapters to the 4-bit base"
+      expr: 'qloraBytes(7e9, 4.126953125, 14e6)'
+      expected: 3639083984.375
+    - name: "QLoRA weights take under 27 percent of the 16-bit weights"
+      expr: 'qloraBytes(7e9, 4.126953125, 14e6) / weightBytes(7e9, 16) < 0.27'
+      expected: true
+  hints:
+    - "Bytes are bits divided by 8, so weightBytes is params * bitsPerParam / 8."
+    - "Each block of blockSize weights shares one constant of constBits bits, so the constant costs constBits / blockSize bits per weight, on top of `bits`."
+    - "With double quantization the first-level constant is stored in secondBits instead of constBits, so that part costs secondBits / blockSize per weight. The second-level constants cost constBits / (blockSize * secondBlock), because one of them covers blockSize * secondBlock weights."
+    - "Near-answer: doubleQuantBits = bits + secondBits / blockSize + constBits / (blockSize * secondBlock). qloraBytes = weightBytes(baseParams, baseBitsPerParam) + weightBytes(adapterParams, 16)."
+  guide:
+    - title: "The goal"
+      body_md: |
+        QLoRA's main selling point is memory: the frozen base model is stored in 4-bit. You will turn that claim into arithmetic, and you will also see what the claim does **not** cover.
+        You will compute how many bits each parameter really costs once the quantization constants are counted, how double quantization reduces that cost, and the total weight memory of a QLoRA setup.
+    - title: "Background: where the bits go"
+      body_md: |
+        Quantized weights are stored in blocks. Each block of weights shares a **quantization constant** (a scale). The QLoRA paper gives an example: with 32-bit constants and a block size of 64, the constants add `32 / 64 = 0.5` bits per parameter.
+
+        **Double quantization** quantizes those constants again. The paper uses 8-bit floats with a block size of 256 for the second step, which brings the overhead from 0.5 to `8/64 + 32/(64*256)`, about 0.127 bits per parameter, a saving of about 0.373 bits.
+
+        Memory in bytes is `parameters * bits / 8`.
+
+        **What this does not cover:** only the *weights* are counted. Training also needs memory for activation gradients, optimizer state and so on. The QLoRA paper notes that most fine-tuning memory goes to activation gradients rather than the LoRA parameters, and its measured 4-bit 7B base is larger than a plain formula suggests. Real runs must be measured.
+
+        **Simplification:** we assume the LoRA adapters are stored in 16 bits and ignore any layers kept in higher precision.
+    - title: "Approach"
+      body_md: |
+        1. **`effectiveBits`**: start from `bits` and add the share of one constant per weight. Handle `blockSize` of 0 so unquantized storage works too.
+        2. **`doubleQuantBits`**: the first-level constants are now 8-bit, so they cost `secondBits / blockSize` per weight; the new second-level constants cost `constBits / (blockSize * secondBlock)` per weight.
+        3. **`weightBytes`**: turn bits per parameter into bytes for a given parameter count.
+        4. **`qloraBytes`**: add the base model's bytes and the adapters' bytes.
+
+        Use `console.log` to print the 16-bit and QLoRA totals side by side for 7 billion parameters.
+    - title: "Things to notice"
+      body_md: |
+        - The scale overhead looks small, but it is paid on every parameter, so it matters at billions of parameters.
+        - The adapters add only a sliver of memory next to the base.
+        - Cutting weight memory to about a quarter does **not** make training use a quarter of the memory.
+steps: []

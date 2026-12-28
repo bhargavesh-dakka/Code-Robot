@@ -1,0 +1,146 @@
+id: parent-child-chunking-lab
+title: "Search small, return big"
+concept_id: parent-child-chunking
+intro_md: |
+  You will simulate parent-child chunking: split each parent section into small **child** chunks, search only the children, then return their **parent** sections, each parent once and in the order they were first hit.
+  You write the code in the **sandbox** on the right; it runs as JavaScript in your browser only. The data is a toy and the search is simple word overlap, not an embedding model, so it teaches the idea rather than reproducing a real retriever.
+sandbox:
+  language: javascript
+  task_md: |
+    Build three small functions: **`makeChildren`**, **`searchChildren`** and **`expandToParents`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // Parent-child chunking, simulated.
+    // A child is { id, parentId, text }. Parents live in a plain object: parentId -> text.
+
+    // Step 1. Cut a parent ({ id, text }) into children of at most `size` words.
+    // Child ids are the parent id, "-", and the child's position starting at 0.
+    // makeChildren({ id: "p", text: "a b c d e" }, 2)
+    //   -> [{ id: "p-0", parentId: "p", text: "a b" }, { id: "p-1", parentId: "p", text: "c d" },
+    //       { id: "p-2", parentId: "p", text: "e" }]
+    function makeChildren(parent, size) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. Score each child by how many DISTINCT query words it contains
+    // (compare lowercase words). Return the child OBJECTS with a score above 0,
+    // best first (ties keep the original order), at most `k` of them.
+    function searchChildren(query, children, k) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Turn child hits into parent texts: look up each hit's parentId in `parents`,
+    // return every parent only ONCE, in the order its first hit appears.
+    // A parentId that is not in `parents` is skipped.
+    function expandToParents(hits, parents) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const parents = { refunds: "Refunds are issued within 14 days. Digital items are not refundable." };
+    const kids = makeChildren({ id: "refunds", text: parents.refunds }, 6);
+    console.log(kids);
+    console.log(expandToParents(searchChildren("digital", kids, 3), parents));
+  solution_code: |
+    function words(text) {
+      return text.toLowerCase().match(/[a-z0-9]+/g) || [];
+    }
+
+    function makeChildren(parent, size) {
+      const all = parent.text.split(/\s+/).filter(Boolean);
+      const children = [];
+      for (let start = 0; start < all.length; start += size) {
+        children.push({
+          id: parent.id + "-" + children.length,
+          parentId: parent.id,
+          text: all.slice(start, start + size).join(" "),
+        });
+      }
+      return children;
+    }
+
+    function searchChildren(query, children, k) {
+      const terms = Array.from(new Set(words(query)));
+      return children
+        .map((child, index) => {
+          const present = new Set(words(child.text));
+          return { child, index, score: terms.filter((t) => present.has(t)).length };
+        })
+        .filter((item) => item.score > 0)
+        .sort((a, b) => b.score - a.score || a.index - b.index)
+        .slice(0, k)
+        .map((item) => item.child);
+    }
+
+    function expandToParents(hits, parents) {
+      const seen = [];
+      const result = [];
+      for (const hit of hits) {
+        if (seen.includes(hit.parentId)) continue;
+        seen.push(hit.parentId);
+        if (Object.prototype.hasOwnProperty.call(parents, hit.parentId)) {
+          result.push(parents[hit.parentId]);
+        }
+      }
+      return result;
+    }
+  tests:
+    - name: "makeChildren groups words and numbers the children from 0"
+      expr: 'makeChildren({id: "p", text: "a b c d e"}, 2)'
+      expected: [{"id": "p-0", "parentId": "p", "text": "a b"}, {"id": "p-1", "parentId": "p", "text": "c d"}, {"id": "p-2", "parentId": "p", "text": "e"}]
+    - name: "makeChildren ignores extra whitespace and keeps one short child"
+      expr: 'makeChildren({id: "p", text: "  one   two "}, 5)'
+      expected: [{"id": "p-0", "parentId": "p", "text": "one two"}]
+    - name: "makeChildren returns an empty list for empty text"
+      expr: 'makeChildren({id: "p", text: ""}, 3)'
+      expected: []
+    - name: "searchChildren ranks by distinct matching words and respects k"
+      expr: 'searchChildren("refunds days", [{id: "r-0", parentId: "refunds", text: "refunds are issued within 14 days"}, {id: "r-1", parentId: "refunds", text: "digital items are not refundable"}, {id: "s-0", parentId: "shipping", text: "standard shipping takes 5 days"}], 2).map((c) => c.id)'
+      expected: ["r-0", "s-0"]
+    - name: "searchChildren returns an empty list when nothing matches"
+      expr: 'searchChildren("warranty", [{id: "r-0", parentId: "refunds", text: "refunds are issued within 14 days"}], 3)'
+      expected: []
+    - name: "expandToParents returns each parent once, in first-hit order"
+      expr: 'expandToParents([{parentId: "b"}, {parentId: "a"}, {parentId: "b"}], {a: "A text", b: "B text"})'
+      expected: ["B text", "A text"]
+    - name: "expandToParents skips parent ids that are not stored"
+      expr: 'expandToParents([{parentId: "zzz"}, {parentId: "a"}], {a: "A text"})'
+      expected: ["A text"]
+    - name: "expandToParents returns an empty list for no hits"
+      expr: 'expandToParents([], {a: "A text"})'
+      expected: []
+    - name: "three child hits from two sections give two parents"
+      expr: 'expandToParents(searchChildren("are days", [{id: "r-0", parentId: "refunds", text: "refunds are issued within 14 days"}, {id: "r-1", parentId: "refunds", text: "digital items are not refundable"}, {id: "s-0", parentId: "shipping", text: "standard shipping takes 5 days"}], 3), {refunds: "Refunds section: issued within 14 days. Digital items are not refundable.", shipping: "Shipping section: standard takes 5 days."})'
+      expected: ["Refunds section: issued within 14 days. Digital items are not refundable.", "Shipping section: standard takes 5 days."]
+  hints:
+    - "For `makeChildren`: split the text on whitespace with `text.split(/\\s+/).filter(Boolean)` (the `filter` drops empty strings), then step through the words `size` at a time with a `for` loop."
+    - "Inside that loop, take `words.slice(start, start + size).join(\" \")` as the text and use the number of children built so far as the position in the id: `parent.id + \"-\" + children.length`."
+    - "For `searchChildren`: compute each child's score as the number of distinct query words found among its lowercase words, keep its index, drop score 0, sort by score descending with the index as tie-breaker, and only then `.slice(0, k)`. Return the child objects, not their ids."
+    - "For `expandToParents`: loop over the hits, remember the parent ids you have already handled (an array and `includes` is enough), skip repeats, and push `parents[hit.parentId]` only when `Object.prototype.hasOwnProperty.call(parents, hit.parentId)` is true. Looping in hit order gives you first-hit order."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Small chunks embed and match precisely, but a small chunk handed to a model may miss the explanation around it. Parent-child chunking separates the two jobs: **search small, return big**.
+
+        You will build the three moving parts: cutting a parent into children, searching the children, and mapping the winning children back to their parents without repeats.
+    - title: "Background: how the pattern works"
+      body_md: |
+        Every child carries the id of the parent it came from. Only the children are searched; parents are stored separately and fetched by id.
+
+        This mirrors LangChain's `ParentDocumentRetriever` (small chunks in the vector store, parents in a document store, unique parent ids kept in the order the hits arrived). LlamaIndex describes the same idea as node references.
+
+        **Simplifications in this lab:** children are cut by word count (real splitters use sentences, tokens or structure), the search is word overlap rather than embeddings, and parents are plain strings in an object.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`makeChildren`**: split into words, then take them `size` at a time. The id is `parentId-position`, counting from 0. Empty text produces no children.
+        2. **`searchChildren`**: score, filter, sort, then limit to `k`. Limiting happens **after** sorting, so you keep the best `k` and not the first `k`.
+        3. **`expandToParents`**: walk the hits in order and add each parent the first time you meet it. If four of the top hits share one parent, the model should receive that parent once.
+    - title: "What to notice"
+      body_md: |
+        - The last test searches **three children** and returns **two parents**. Asking for `k` children does not give you `k` parents; if you need more parents, ask for more children.
+        - A hit whose parent is missing from the store is skipped rather than crashing the whole answer.
+        - The first child that matched ("refunds are issued within 14 days") never mentioned digital items. The returned parent does, which is the point of the pattern.
+steps: []

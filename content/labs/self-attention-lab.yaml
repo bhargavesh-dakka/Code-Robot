@@ -1,0 +1,134 @@
+id: self-attention-lab
+title: "Scaled dot-product attention"
+concept_id: self-attention
+intro_md: |
+  You will implement **scaled dot-product attention** for a single query over a few tiny vectors: scores, scaling, softmax, then a weighted sum of values.
+  The numbers are toy values you can check by hand. Use the **sandbox on the right**; it runs your JavaScript in your browser only, and it is a simulation of the formula, not a real model.
+sandbox:
+  language: javascript
+  task_md: |
+    Implement **`dot`**, **`softmax`**, **`attentionWeights`** and **`attend`**.
+    Press **Run** to see your `console.log` output, and **Check answer** to run the tests.
+  starter_code: |
+    // Scaled dot-product attention for ONE query, on toy vectors.
+
+    // Step 1. Dot product of two equal-length number arrays.
+    // dot([1, 2, 3], [4, 5, 6]) -> 32
+    function dot(a, b) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. Softmax: turn scores into positive weights that add up to 1.
+    // Subtract the largest score before using Math.exp so huge scores do not overflow.
+    // softmax([0, 0]) -> [0.5, 0.5]
+    function softmax(scores) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. One weight per key: dot(query, key) / sqrt(d_k), where d_k is the query length,
+    // then softmax over those scaled scores.
+    function attentionWeights(query, keys) {
+      // TODO
+      return [];
+    }
+
+    // Step 4. The output is the weighted sum of the value vectors.
+    // attend([0, 0], [[1, 0], [0, 1]], [[2, 0], [0, 4]]) -> [1, 2]
+    function attend(query, keys, values) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    console.log(attentionWeights([1, 0], [[1, 0], [0, 1]]));
+  solution_code: |
+    function dot(a, b) {
+      let total = 0;
+      for (let i = 0; i < a.length; i++) {
+        total += a[i] * b[i];
+      }
+      return total;
+    }
+
+    function softmax(scores) {
+      if (scores.length === 0) return [];
+      const largest = Math.max(...scores);
+      const exps = scores.map((s) => Math.exp(s - largest));
+      const sum = exps.reduce((acc, e) => acc + e, 0);
+      return exps.map((e) => e / sum);
+    }
+
+    function attentionWeights(query, keys) {
+      const scale = Math.sqrt(query.length);
+      return softmax(keys.map((key) => dot(query, key) / scale));
+    }
+
+    function attend(query, keys, values) {
+      const weights = attentionWeights(query, keys);
+      const output = new Array(values[0].length).fill(0);
+      weights.forEach((weight, i) => {
+        values[i].forEach((v, j) => {
+          output[j] += weight * v;
+        });
+      });
+      return output;
+    }
+  tests:
+    - name: "dot multiplies matching positions and adds them"
+      expr: 'dot([1, 2, 3], [4, 5, 6])'
+      expected: 32
+    - name: "dot of two empty vectors is zero"
+      expr: 'dot([], [])'
+      expected: 0
+    - name: "softmax of equal scores gives equal weights"
+      expr: 'softmax([0, 0])'
+      expected: [0.5, 0.5]
+    - name: "softmax of 1, 2, 3 gives the familiar weights"
+      expr: 'softmax([1, 2, 3]).map((w) => Math.round(w * 10000) / 10000)'
+      expected: [0.09, 0.2447, 0.6652]
+    - name: "softmax stays finite for very large scores"
+      expr: 'softmax([1000, 1000])'
+      expected: [0.5, 0.5]
+    - name: "attentionWeights divides the scores by the square root of d_k"
+      expr: 'attentionWeights([1, 0], [[1, 0], [0, 1]]).map((w) => Math.round(w * 1000) / 1000)'
+      expected: [0.67, 0.33]
+    - name: "attend with a zero query averages the values"
+      expr: 'attend([0, 0], [[1, 0], [0, 1]], [[2, 0], [0, 4]])'
+      expected: [1, 2]
+    - name: "attend with a single key returns that key's value"
+      expr: 'attend([5, 5], [[1, 2]], [[7, 8]])'
+      expected: [7, 8]
+    - name: "attend copies the value of a clearly better matching key"
+      expr: 'attend([10, 0], [[10, 0], [0, 10]], [[1, 0], [0, 1]]).map((x) => Math.round(x * 1000) / 1000)'
+      expected: [1, 0]
+  hints:
+    - "Split the job into four small functions that build on each other: `dot`, then `softmax`, then `attentionWeights`, then `attend`. Test each with `console.log` before moving on."
+    - "`softmax`: find the largest score with `Math.max(...scores)`, compute `Math.exp(score - largest)` for each, then divide each by the sum of all of them. Subtracting the largest does not change the result but avoids overflow."
+    - "`attentionWeights`: for each key compute `dot(query, key) / Math.sqrt(query.length)`, then pass that array of scores to `softmax`."
+    - "`attend`: get the weights, then build the output one position at a time. Output position `j` is the sum over keys `i` of `weights[i] * values[i][j]`. Start from an array of zeros the same length as one value vector."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Self-attention looks complicated until you do it on two or three tiny vectors. Here you compute what one token's output would be: how much it matches each key, how those matches become weights, and how the weights mix the values.
+    - title: "Background: the four steps"
+      body_md: |
+        The Transformer paper defines attention as `softmax(Q K^T / sqrt(d_k)) V`. For a single query `q`:
+
+        1. **Score** each key: `dot(q, key)`.
+        2. **Scale** each score by dividing by `sqrt(d_k)`, the square root of the key length. The paper says this counters dot products that grow large and push the softmax into regions with tiny gradients.
+        3. **Softmax** the scaled scores into weights that add up to 1.
+        4. **Mix**: output = the sum of `weight * value` over all keys.
+
+        ```text
+        q = [1, 0]   keys = [[1,0],[0,1]]   values = [[10,0],[0,20]]
+        scores  [1, 0] -> scaled [0.707, 0] -> weights [0.670, 0.330]
+        output  0.670*[10,0] + 0.330*[0,20] = [6.70, 6.60]
+        ```
+    - title: "Approach"
+      body_md: |
+        Build bottom up. `dot` is a loop that adds products. `softmax` is three short steps: subtract the maximum, exponentiate, divide by the sum. `attentionWeights` is `softmax` applied to the scaled dot products, and `attend` combines the weights with the value vectors.
+
+        Simplifications: this handles one query at a time with a single head, and it uses the query length as `d_k` because keys and queries have the same length here. Real models add learned projections that produce the queries, keys and values, and they use many heads.
+steps: []

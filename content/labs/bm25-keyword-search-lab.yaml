@@ -1,0 +1,163 @@
+id: bm25-keyword-search-lab
+title: "Score documents with BM25"
+concept_id: bm25-keyword-search
+intro_md: |
+  BM25 is the classic keyword ranking formula. In the sandbox on the right you will implement the version that Apache Lucene uses (the engine behind Elasticsearch-style search), score a **tiny four-document corpus**, and rank it. Plain JavaScript, run only in your browser.
+  This is a simplified teaching version: one text field, no stop words or stemming, and the query's repeated words are counted once.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`idf`**, **`termScore`**, **`bm25Scores`** and **`bm25Rank`**.
+    Press **Check answer** to run the tests; press **Run** to experiment with `console.log`.
+  starter_code: |
+    // BM25 with the Lucene formulas, on a toy corpus.
+    //
+    //   idf(N, n)            = ln(1 + (N - n + 0.5) / (n + 0.5))
+    //   tf part              = tf / (tf + k1 * (1 - b + b * dl / avgdl))
+    //   term score           = idf * tf part
+    //   document score       = sum of the term scores over the query's words
+    //
+    // N = number of documents, n = documents containing the term, tf = times the term
+    // appears in this document, dl = this document's length in words, avgdl = average length.
+
+    // Provided for you: lowercase words, letters and digits only.
+    function tokenize(text) {
+      return text.toLowerCase().match(/[a-z0-9]+/g) || [];
+    }
+
+    // Step 1. The idf weight: rarer terms weigh more.
+    function idf(docCount, docFreq) {
+      // TODO
+      return 0;
+    }
+
+    // Step 2. The score ONE term earns in ONE document. If tf is 0, the score is 0.
+    function termScore(tf, docLength, avgDocLength, idfValue, k1, b) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. `docs` is a list of {id, text}. Return one BM25 score per document, in the
+    // same order, for `query`. Count each distinct query word once.
+    function bm25Scores(query, docs, k1, b) {
+      // TODO
+      return [];
+    }
+
+    // Step 4. Ids of the documents with a score above 0, best first (ties keep original order).
+    function bm25Rank(query, docs, k1, b) {
+      // TODO
+      return [];
+    }
+
+    // The toy corpus used by the tests. Keep it: the tests read it.
+    const docs = [
+      { id: "a", text: "Reset your password from the settings page" },
+      { id: "b", text: "The password policy requires a long password and a unique password" },
+      { id: "c", text: "Payment error E4012 means the gateway timed out" },
+      { id: "d", text: "The settings page lists every payment method" }
+    ];
+    console.log(bm25Rank("password", docs, 1.2, 0.75));
+  solution_code: |
+    function tokenize(text) {
+      return text.toLowerCase().match(/[a-z0-9]+/g) || [];
+    }
+
+    function idf(docCount, docFreq) {
+      return Math.log(1 + (docCount - docFreq + 0.5) / (docFreq + 0.5));
+    }
+
+    function termScore(tf, docLength, avgDocLength, idfValue, k1, b) {
+      if (tf === 0) return 0;
+      return idfValue * (tf / (tf + k1 * (1 - b + (b * docLength) / avgDocLength)));
+    }
+
+    function bm25Scores(query, docs, k1, b) {
+      const tokenized = docs.map((doc) => tokenize(doc.text));
+      const avgLength = tokenized.reduce((sum, words) => sum + words.length, 0) / docs.length;
+      const queryWords = Array.from(new Set(tokenize(query)));
+      return tokenized.map((words) => {
+        let score = 0;
+        for (const word of queryWords) {
+          const docFreq = tokenized.filter((w) => w.includes(word)).length;
+          const tf = words.filter((w) => w === word).length;
+          score += termScore(tf, words.length, avgLength, idf(docs.length, docFreq), k1, b);
+        }
+        return score;
+      });
+    }
+
+    function bm25Rank(query, docs, k1, b) {
+      const scores = bm25Scores(query, docs, k1, b);
+      return docs
+        .map((doc, index) => ({ id: doc.id, index, score: scores[index] }))
+        .filter((entry) => entry.score > 0)
+        .sort((x, y) => y.score - x.score || x.index - y.index)
+        .map((entry) => entry.id);
+    }
+
+    const docs = [
+      { id: "a", text: "Reset your password from the settings page" },
+      { id: "b", text: "The password policy requires a long password and a unique password" },
+      { id: "c", text: "Payment error E4012 means the gateway timed out" },
+      { id: "d", text: "The settings page lists every payment method" }
+    ];
+  tests:
+    - name: "idf is large for a term found in one document of ten"
+      expr: 'idf(10, 1)'
+      expected: 1.992430164690206
+    - name: "idf stays positive even when every document has the term"
+      expr: 'idf(10, 10)'
+      expected: 0.04652001563489291
+    - name: "termScore is 0 when the term does not occur"
+      expr: 'termScore(0, 10, 10, 1.5, 1.2, 0.75)'
+      expected: 0
+    - name: "termScore saturates: ten occurrences are far below ten times one"
+      expr: '[termScore(1, 10, 10, 1, 1.2, 0.75), termScore(10, 10, 10, 1, 1.2, 0.75)]'
+      expected: [0.45454545454545453, 0.8928571428571429]
+    - name: "termScore ignores document length when b is 0"
+      expr: '[termScore(2, 100, 10, 1, 1.2, 0), termScore(2, 5, 10, 1, 1.2, 0)]'
+      expected: [0.625, 0.625]
+    - name: "termScore lowers the score of a longer-than-average document when b is 1"
+      expr: 'termScore(2, 20, 10, 1, 1.2, 1)'
+      expected: 0.45454545454545453
+    - name: "bm25Scores gives one score per document, 0 where the word is missing"
+      expr: 'bm25Scores("Password", docs, 1.2, 0.75)'
+      expected: [0.33588629894975325, 0.46209812037329684, 0, 0]
+    - name: "bm25Rank sums the terms of a two-word query"
+      expr: 'bm25Rank("payment gateway", docs, 1.2, 0.75)'
+      expected: ["c", "d"]
+    - name: "bm25Rank returns an empty list when no document matches"
+      expr: 'bm25Rank("refund", docs, 1.2, 0.75)'
+      expected: []
+  hints:
+    - "`idf` is a direct translation of the formula: `Math.log(1 + (docCount - docFreq + 0.5) / (docFreq + 0.5))`. `Math.log` is the natural logarithm, which is what Lucene uses."
+    - "`termScore`: first return 0 when `tf` is 0. Otherwise compute the length-adjusted saturation constant `k1 * (1 - b + b * docLength / avgDocLength)`, then `idfValue * tf / (tf + thatConstant)`."
+    - "`bm25Scores`: tokenize every document once, compute the average length, and take the distinct query words. For each document and each word, count `tf` (occurrences in that document) and `docFreq` (how many documents contain the word at least once) and add `termScore(...)` to a running total."
+    - "`bm25Rank`: pair each document with its score and original index, drop scores that are 0 (nothing matched), sort by `y.score - x.score || x.index - y.index`, and map to ids."
+  guide:
+    - title: "The goal"
+      body_md: |
+        **BM25** scores a document for a keyword query by looking at three things: how **rare** each query word is across the collection, how often it occurs in the document (with diminishing returns), and how long the document is.
+        You will implement the scoring formula from the Lucene source, then use it to rank a small corpus and see the effects of rarity, saturation and length for yourself.
+    - title: "Background: the ingredients"
+      body_md: |
+        Lucene's `BM25Similarity` class (its API docs and its source) documents its parameters and formulas:
+
+        - **idf** = `ln(1 + (N - n + 0.5) / (n + 0.5))`, where N is the number of documents and n how many contain the term. Rare terms get a larger weight. Because of the `1 +`, the value never goes negative.
+        - **tf part** = `tf / (tf + k1 * (1 - b + b * dl / avgdl))`.
+        - **k1** controls *term-frequency saturation*: how quickly extra occurrences stop adding to the score. Lucene's defaults are `k1 = 1.2` and `b = 0.75`.
+        - **b** (0 to 1) controls how much *document length* matters. At 0, length is ignored; at 1, the score is fully length-normalized against the average length.
+        - The score of a term is `idf * tf part`; the score of a document is the sum over the query's terms.
+
+        **Simplifications here:** one field; words are lowercase letters and digits (so an ID like `E4012` stays whole, but `E-4012` would be split in two); no stop words or stemming; repeated query words count once, whereas recent Lucene source weights a repeated query term by its repeat count unless its `k3` setting is turned on; and real Lucene stores document lengths in an approximate, compressed form, so its exact numbers can differ slightly from yours. The tiny corpus also makes idf values much noisier than in a real index.
+    - title: "Approach"
+      body_md: |
+        1. **`idf`** and **`termScore`** are direct translations of the formulas. Guard `tf = 0` so a missing term contributes nothing.
+        2. **`bm25Scores`** needs corpus-wide numbers first: the number of documents, each document's length, and the average length. Then, for each query word, count in how many documents it appears (`n`) and how often it appears in each document (`tf`).
+        3. **`bm25Rank`** turns scores into an ordered list of ids and leaves out documents that matched nothing.
+
+        Predict before you run: in the toy corpus, document `b` repeats "password" three times but is also the longest document. Does saturation plus length normalization let it still win?
+        Also notice that "payment gateway" ranks `c` first: "gateway" appears in only one document, so it is a rarer, heavier term than "payment".
+
+steps: []

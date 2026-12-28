@@ -1,0 +1,157 @@
+id: graphrag-lab
+title: "Entity graph and hops"
+concept_id: graphrag
+intro_md: |
+  You will build the skeleton of a knowledge graph from (entity, relation, entity) triples, fan out from an entity to everything within a few hops, and group the graph into communities.
+  You write the code in the **sandbox** on the right; it runs as JavaScript in your browser only. This is a **simplified teaching version**: Microsoft's GraphRAG has a language model extract the graph and uses hierarchical Leiden clustering, while here the triples are given and communities are plain connected components.
+sandbox:
+  language: javascript
+  task_md: |
+    Build three small functions: **`buildGraph`**, **`neighborsWithin`** and **`communities`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // A toy knowledge graph. A triple is [entity, relation, entity], e.g. ["Ada", "works_at", "Acme"].
+    // The graph is a plain object: entity -> sorted array of its neighbours.
+
+    // Step 1. Build the graph. Treat every triple as a link in BOTH directions and ignore the
+    // relation label. List each neighbour once. Sort neighbour lists alphabetically.
+    // An entity that only links to itself still exists, with an empty neighbour list.
+    function buildGraph(triples) {
+      // TODO
+      return {};
+    }
+
+    // Step 2. Return every entity reachable from `start` in at most `k` hops, EXCLUDING `start`,
+    // sorted alphabetically. An unknown `start` or k = 0 gives an empty list.
+    function neighborsWithin(graph, start, k) {
+      // TODO
+      return [];
+    }
+
+    // Step 3. Group the graph into communities = connected components. Sort the names inside
+    // each community, and sort the communities by their first name.
+    function communities(graph) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const graph = buildGraph([["Ada", "works_at", "Acme"], ["Acme", "acquired", "Birch"]]);
+    console.log(graph);
+    console.log(neighborsWithin(graph, "Ada", 2));
+  solution_code: |
+    function buildGraph(triples) {
+      const links = new Map();
+      const add = (name) => {
+        if (!links.has(name)) links.set(name, new Set());
+      };
+      for (const triple of triples) {
+        const a = triple[0];
+        const b = triple[2];
+        add(a);
+        add(b);
+        if (a !== b) {
+          links.get(a).add(b);
+          links.get(b).add(a);
+        }
+      }
+      const graph = {};
+      links.forEach((set, name) => {
+        graph[name] = Array.from(set).sort();
+      });
+      return graph;
+    }
+
+    function neighborsWithin(graph, start, k) {
+      if (!Object.prototype.hasOwnProperty.call(graph, start)) return [];
+      const seen = new Set([start]);
+      let frontier = [start];
+      for (let hop = 0; hop < k; hop++) {
+        const next = [];
+        for (const name of frontier) {
+          for (const other of graph[name]) {
+            if (!seen.has(other)) {
+              seen.add(other);
+              next.push(other);
+            }
+          }
+        }
+        frontier = next;
+      }
+      seen.delete(start);
+      return Array.from(seen).sort();
+    }
+
+    function communities(graph) {
+      const names = Object.keys(graph).sort();
+      const placed = new Set();
+      const groups = [];
+      for (const name of names) {
+        if (placed.has(name)) continue;
+        const group = [name].concat(neighborsWithin(graph, name, names.length)).sort();
+        group.forEach((member) => placed.add(member));
+        groups.push(group);
+      }
+      return groups;
+    }
+  tests:
+    - name: "buildGraph links entities in both directions with sorted neighbours"
+      expr: 'buildGraph([["Ada", "works_at", "Acme"], ["Acme", "acquired", "Birch"]])'
+      expected: {"Ada": ["Acme"], "Acme": ["Ada", "Birch"], "Birch": ["Acme"]}
+    - name: "buildGraph lists a repeated link only once"
+      expr: 'buildGraph([["A", "r", "B"], ["B", "r2", "A"], ["A", "r", "B"]])'
+      expected: {"A": ["B"], "B": ["A"]}
+    - name: "buildGraph keeps a self-linked entity with no neighbours"
+      expr: 'buildGraph([["A", "mentions", "A"]])'
+      expected: {"A": []}
+    - name: "neighborsWithin one hop returns the direct neighbours"
+      expr: 'neighborsWithin(buildGraph([["Ada", "works_at", "Acme"], ["Acme", "acquired", "Birch"], ["Birch", "located_in", "Pune"], ["Grace", "works_at", "Zenith"], ["Zenith", "partners_with", "Orbit"]]), "Acme", 1)'
+      expected: ["Ada", "Birch"]
+    - name: "neighborsWithin reaches one more entity with each extra hop"
+      expr: '[2, 3].map((k) => neighborsWithin(buildGraph([["Ada", "works_at", "Acme"], ["Acme", "acquired", "Birch"], ["Birch", "located_in", "Pune"], ["Grace", "works_at", "Zenith"], ["Zenith", "partners_with", "Orbit"]]), "Ada", k))'
+      expected: [["Acme", "Birch"], ["Acme", "Birch", "Pune"]]
+    - name: "neighborsWithin handles a cycle without repeating or returning the start"
+      expr: 'neighborsWithin(buildGraph([["A", "r", "B"], ["B", "r", "C"], ["C", "r", "A"]]), "A", 5)'
+      expected: ["B", "C"]
+    - name: "neighborsWithin gives an empty list for an unknown entity or zero hops"
+      expr: '[neighborsWithin(buildGraph([["Ada", "works_at", "Acme"]]), "Nobody", 2), neighborsWithin(buildGraph([["Ada", "works_at", "Acme"]]), "Ada", 0)]'
+      expected: [[], []]
+    - name: "communities groups connected entities and sorts everything"
+      expr: 'communities(buildGraph([["Ada", "works_at", "Acme"], ["Acme", "acquired", "Birch"], ["Birch", "located_in", "Pune"], ["Grace", "works_at", "Zenith"], ["Zenith", "partners_with", "Orbit"]]))'
+      expected: [["Acme", "Ada", "Birch", "Pune"], ["Grace", "Orbit", "Zenith"]]
+    - name: "communities puts an isolated entity in a community of its own"
+      expr: 'communities(buildGraph([["A", "mentions", "A"], ["B", "r", "C"]]))'
+      expected: [["A"], ["B", "C"]]
+  hints:
+    - "For `buildGraph`: keep a `Map` from entity name to a `Set` of neighbours. For each triple, make sure both entities exist in the map first, and only add the two links when the entities are different."
+    - "At the end of `buildGraph`, turn each `Set` into an array with `Array.from(set).sort()` and copy it into a plain object keyed by entity name."
+    - "For `neighborsWithin`: do a breadth-first search. Keep a `seen` set that starts with `start`, and a `frontier` array. Repeat `k` times: collect the unseen neighbours of everything in the frontier, mark them seen, and make them the next frontier. Finally remove `start` from `seen` and return it sorted."
+    - "For `communities`: go through the sorted entity names; whenever a name is not yet placed, its community is that name plus `neighborsWithin(graph, name, <number of entities>)`. Sort the group, mark all its members as placed and push it."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Ordinary RAG searches independent chunks. GraphRAG adds a **knowledge graph**: entities (people, places, organisations) as nodes and their relationships as edges. That lets a system follow connections between pieces of information and summarise groups of closely related entities.
+
+        You will build three of its simplest ingredients: the graph itself, a **fan-out** to nearby entities, and a grouping into **communities**.
+    - title: "Background: what is real and what is simplified"
+      body_md: |
+        In Microsoft's GraphRAG, a language model extracts entities, relationships and claims from text units; duplicate relationships become edge weights. The graph is then clustered hierarchically with the **Leiden** technique, and a summary is written for every community. **Local search** starts from entities related to the question and fans out to neighbouring entities and linked text; **global search** answers whole-corpus questions from the community summaries.
+
+        **Simplifications in this lab:**
+
+        - the triples are given, not extracted by a model;
+        - links are undirected and relation labels are ignored;
+        - `neighborsWithin` returns a plain list of entities, while real local search ranks and filters candidates (entities, relationships, text units, reports) to fit one context window;
+        - communities are **connected components**. Leiden can split a connected graph into several denser groups and nests them in levels; components cannot.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`buildGraph`**: for each triple, register both entities and link them to each other. A `Set` removes duplicates for free.
+        2. **`neighborsWithin`**: a breadth-first search. Hop 1 is the direct neighbours, hop 2 their neighbours, and so on. Remember which entities you have seen, so a cycle cannot send you around forever.
+        3. **`communities`**: an entity's component is everything reachable from it. Reuse `neighborsWithin` with a hop limit as large as the number of entities.
+
+        Sort everything you return so that the result is the same on every run.
+    - title: "What to notice"
+      body_md: |
+        - Each extra hop widens the set of entities, which is why fan-out must be limited in practice: a few hops in a dense graph can reach most of it.
+        - The two groups in the tests share no triple at all, so no number of hops connects them. That is exactly what a community captures: closely related entities travel together.
+steps: []

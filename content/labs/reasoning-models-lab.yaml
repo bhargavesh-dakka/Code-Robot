@@ -1,0 +1,116 @@
+id: reasoning-models-lab
+title: "Budget reasoning tokens"
+concept_id: reasoning-models
+intro_md: |
+  Reasoning models spend output tokens on hidden thinking before they write the visible answer, and one output limit covers both. You will code that budget logic: split a cap between reasoning and answer, work out what you are billed for, and pick a safe cap.
+  All numbers are **toy values** and no model runs. Write your JavaScript in the sandbox on the right; it runs only in your browser.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`splitBudget`**, **`billableOutputTokens`** and **`minimumCap`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // Toy model of one request to a reasoning model.
+    // The model first generates reasoning tokens, then the visible answer.
+    // `cap` is the output-token limit; it covers reasoning AND answer together.
+
+    // Step 1. Work out what fits under the cap.
+    // reasoningNeeded / answerNeeded = how many tokens the model WOULD produce with no cap.
+    // Return { reasoning, answer, status }:
+    //   reasoning = tokens of reasoning actually generated (reasoning comes first)
+    //   answer    = tokens of visible answer actually generated
+    //   status    = "complete" if everything fit, otherwise "incomplete"
+    // Example: cap 1000, reasoningNeeded 900, answerNeeded 300
+    //   -> { reasoning: 900, answer: 100, status: "incomplete" }
+    function splitBudget(cap, reasoningNeeded, answerNeeded) {
+      // TODO
+      return {};
+    }
+
+    // Step 2. Reasoning tokens are billed as output tokens, hidden or not.
+    // Given the result of splitBudget, return the number of output tokens billed.
+    function billableOutputTokens(result) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. The smallest cap that fits both parts plus headroom.
+    // headroomPercent is a whole number, e.g. 25 means 25% extra.
+    // Round UP to a whole token. minimumCap(900, 300, 25) -> 1500
+    function minimumCap(reasoningNeeded, answerNeeded, headroomPercent) {
+      // TODO
+      return 0;
+    }
+
+    // Try it out:
+    console.log(splitBudget(1000, 900, 300));
+  solution_code: |
+    function splitBudget(cap, reasoningNeeded, answerNeeded) {
+      const reasoning = Math.min(cap, reasoningNeeded);
+      const answer = Math.min(answerNeeded, cap - reasoning);
+      const complete = reasoningNeeded + answerNeeded <= cap;
+      return { reasoning, answer, status: complete ? "complete" : "incomplete" };
+    }
+
+    function billableOutputTokens(result) {
+      return result.reasoning + result.answer;
+    }
+
+    function minimumCap(reasoningNeeded, answerNeeded, headroomPercent) {
+      return Math.ceil(((reasoningNeeded + answerNeeded) * (100 + headroomPercent)) / 100);
+    }
+  tests:
+    - name: "splitBudget completes when the cap is large enough"
+      expr: 'splitBudget(1500, 900, 300)'
+      expected: {"reasoning": 900, "answer": 300, "status": "complete"}
+    - name: "splitBudget cuts the answer short when reasoning used most of the cap"
+      expr: 'splitBudget(1000, 900, 300)'
+      expected: {"reasoning": 900, "answer": 100, "status": "incomplete"}
+    - name: "splitBudget leaves no visible answer when reasoning alone fills the cap"
+      expr: 'splitBudget(1000, 1200, 300)'
+      expected: {"reasoning": 1000, "answer": 0, "status": "incomplete"}
+    - name: "splitBudget is complete when the cap exactly equals the total"
+      expr: 'splitBudget(1200, 900, 300)'
+      expected: {"reasoning": 900, "answer": 300, "status": "complete"}
+    - name: "splitBudget with a cap of zero produces nothing"
+      expr: 'splitBudget(0, 50, 50)'
+      expected: {"reasoning": 0, "answer": 0, "status": "incomplete"}
+    - name: "billableOutputTokens adds reasoning and answer tokens"
+      expr: 'billableOutputTokens({ reasoning: 900, answer: 100, status: "incomplete" })'
+      expected: 1000
+    - name: "billableOutputTokens still bills reasoning when no answer was produced"
+      expr: 'billableOutputTokens(splitBudget(1000, 1200, 300))'
+      expected: 1000
+    - name: "minimumCap adds the headroom percentage"
+      expr: 'minimumCap(900, 300, 25)'
+      expected: 1500
+    - name: "minimumCap handles zero headroom and rounds up fractions"
+      expr: '[minimumCap(900, 300, 0), minimumCap(101, 0, 10)]'
+      expected: [1200, 112]
+  hints:
+    - "Reasoning comes first, so it can use up to the whole cap. The answer only gets what is left after reasoning."
+    - "In `splitBudget`: `reasoning = Math.min(cap, reasoningNeeded)`, then `answer = Math.min(answerNeeded, cap - reasoning)`. The status is \"complete\" only when `reasoningNeeded + answerNeeded <= cap`."
+    - "`billableOutputTokens` is the sum of the two parts that were actually generated (not the amounts that were needed)."
+    - "For `minimumCap`, multiply the total by `(100 + headroomPercent)` and divide by 100 as the last step, then `Math.ceil`. Using whole-number percentages avoids floating-point surprises such as `1.25 * ...`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A reasoning model's thinking is **not free and not separate**: reasoning tokens are billed as output tokens, and the output limit (`max_output_tokens` or `max_tokens`) covers reasoning and visible answer together. If the limit is hit, you can end up with a cut-off answer or none at all.
+
+        You will model that with three small functions:
+
+        1. **`splitBudget`** shows what fits under a cap.
+        2. **`billableOutputTokens`** shows what you are charged for.
+        3. **`minimumCap`** picks a cap with headroom.
+    - title: "Background: one cap, two jobs"
+      body_md: |
+        In the providers' docs, generation stops when the limit is reached. OpenAI reports such a response as `incomplete` with the reason `max_output_tokens`, and notes it may happen before any visible text exists. Anthropic calls `max_tokens` a hard limit on thinking and text together.
+
+        **Simplifications in this exercise:** we assume reasoning is generated entirely before the answer (real models can interleave thinking with output), we assume you know exactly how many tokens each part would need (in practice that varies by prompt), and the numbers are invented.
+    - title: "Approach, step by step"
+      body_md: |
+        1. Work the example by hand: cap 1000, reasoning 900, answer 300. Reasoning fits (900). Only 100 tokens remain, so the answer is cut to 100 and the status is incomplete.
+        2. Think about the worst case: reasoning needs more than the whole cap. Then reasoning is cut at the cap and the answer is 0.
+        3. Billing counts what was **generated**, so add the two generated parts.
+        4. For `minimumCap`, add the two needs, scale by the headroom, and round up so the cap never ends up a token short.
+steps: []

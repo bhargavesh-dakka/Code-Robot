@@ -1,0 +1,125 @@
+id: citations-lab
+title: "Check the citations"
+concept_id: citations
+intro_md: |
+  A model can attach a citation to a claim, but only your code can check it. In the sandbox on the right you will parse the chunk ids out of an answer and verify that each one points at a chunk you really retrieved **and** that the quoted text really appears in that chunk.
+  Your JavaScript runs in your browser only. No model writes these answers: they are hand-made toy strings.
+sandbox:
+  language: javascript
+  task_md: |
+    Write **`extractIds`**, **`quoteSupported`** and **`verifyCitations`**. Press **Check answer** to run the tests; press **Run** to experiment and see your `console.log` output.
+  starter_code: |
+    // A tiny citation checker over toy data.
+    // A retrieved chunk looks like { id: "handbook#c3", text: "Refunds are issued within 14 days." }
+
+    // Provided helper: lowercase, collapse runs of whitespace into one space, trim the ends.
+    function normalize(text) {
+      return text.toLowerCase().replace(/\s+/g, " ").trim();
+    }
+
+    // Step 1. Return the ids written in square brackets in the answer, in order of first
+    // appearance, without repeats.
+    // extractIds("Refunds take 14 days [handbook#c3]. No gift cards [faq#c1] [handbook#c3].")
+    //   -> ["handbook#c3", "faq#c1"]
+    function extractIds(answer) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. True only if the quote is not empty and appears inside the chunk text,
+    // ignoring case and extra whitespace (use normalize on both).
+    function quoteSupported(quote, chunkText) {
+      // TODO
+      return null;
+    }
+
+    // Step 3. claims look like [{ id: "handbook#c3", quote: "within 14 days" }, ...].
+    // For each claim, in order, return one status string:
+    //   "unknown_id"      the id is not among the retrieved chunks
+    //   "quote_not_found" the id exists, but the quote is not in THAT chunk
+    //   "ok"              the id exists and the quote is in that chunk
+    function verifyCitations(claims, retrieved) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const retrieved = [{ id: "handbook#c3", text: "Refunds are issued within 14 days of purchase." }];
+    console.log(verifyCitations([{ id: "handbook#c3", quote: "within 14 days" }], retrieved));
+  solution_code: |
+    function normalize(text) {
+      return text.toLowerCase().replace(/\s+/g, " ").trim();
+    }
+
+    function extractIds(answer) {
+      const ids = [];
+      for (const match of answer.matchAll(/\[([^\[\]]+)\]/g)) {
+        if (!ids.includes(match[1])) ids.push(match[1]);
+      }
+      return ids;
+    }
+
+    function quoteSupported(quote, chunkText) {
+      const wanted = normalize(quote);
+      return wanted !== "" && normalize(chunkText).includes(wanted);
+    }
+
+    function verifyCitations(claims, retrieved) {
+      return claims.map((claim) => {
+        const chunk = retrieved.find((item) => item.id === claim.id);
+        if (!chunk) return "unknown_id";
+        return quoteSupported(claim.quote, chunk.text) ? "ok" : "quote_not_found";
+      });
+    }
+  tests:
+    - name: "extractIds returns ids in the order they appear"
+      expr: 'extractIds("Refunds take 14 days [handbook#c3]. Gift cards are excluded [faq#c1].")'
+      expected: ["handbook#c3", "faq#c1"]
+    - name: "extractIds lists a repeated id only once"
+      expr: 'extractIds("A [x#1] and B [x#1] and C [y#2]")'
+      expected: ["x#1", "y#2"]
+    - name: "extractIds returns an empty list when nothing is cited"
+      expr: 'extractIds("No citations in this answer.")'
+      expected: []
+    - name: "quoteSupported ignores case and extra whitespace"
+      expr: 'quoteSupported("within  14 DAYS", "Refunds are issued within 14 days of purchase.")'
+      expected: true
+    - name: "quoteSupported is false when the words differ"
+      expr: 'quoteSupported("within 30 days", "Refunds are issued within 14 days of purchase.")'
+      expected: false
+    - name: "quoteSupported is false for an empty quote"
+      expr: 'quoteSupported("", "Refunds are issued within 14 days of purchase.")'
+      expected: false
+    - name: "verifyCitations separates ok, unknown ids and a quote from the wrong chunk"
+      expr: 'verifyCitations([{id:"a#1",quote:"14 days"},{id:"z#9",quote:"14 days"},{id:"b#2",quote:"14 days"}], [{id:"a#1",text:"Refunds are issued within 14 days."},{id:"b#2",text:"Gift cards cannot be refunded."}])'
+      expected: ["ok", "unknown_id", "quote_not_found"]
+    - name: "verifyCitations returns an empty list for no claims"
+      expr: 'verifyCitations([], [{id:"a#1",text:"anything"}])'
+      expected: []
+  hints:
+    - "For `extractIds`: a regular expression such as `/\\[([^\\[\\]]+)\\]/g` matches text inside square brackets and captures what is inside. `answer.matchAll(...)` gives you every match; the captured id is `match[1]`."
+    - "To skip repeats, keep an array and only push an id when `ids.includes(id)` is false. An answer with no brackets simply leaves the array empty."
+    - "For `quoteSupported`: normalize both strings, then use `includes`. Remember that every string contains the empty string, so reject an empty quote first."
+    - "For `verifyCitations`: `claims.map(...)`. For each claim find the chunk with `retrieved.find((item) => item.id === claim.id)`. No chunk means \"unknown_id\". Otherwise check the quote against that chunk's text only, never against the other chunks."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A **citation** ties a statement in an answer to the passage it came from, so a reader can check it. In RAG you give each retrieved chunk a stable id, show the ids to the model, and ask it to cite them.
+
+        The model's citations are claims, not facts. In this exercise you write the code that checks them: which ids were cited, whether each id was really retrieved, and whether the quoted words really appear in the chunk it points at.
+    - title: "Background: two different checks"
+      body_md: |
+        - **Membership check:** is the cited id one of the chunks you sent to the model? It catches invented or stale ids.
+        - **Support check:** does the cited chunk actually say what the claim says? Checking that a short quoted span appears word for word in the chunk is a cheap partial test. It does not prove the claim is true or fully supported, but a quote that is not in the chunk is a clear red flag.
+
+        Some provider APIs do part of this bookkeeping for you. Anthropic's citations feature, for example, returns pointers into the documents you supplied together with the cited text. Your own check is still useful when you build citations yourself, and as a second line of defence.
+
+        **Simplification made here:** the "answers" are toy strings with ids in square brackets, the ids are made up, and "supported" means only "the normalized quote is a substring of the chunk".
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`extractIds`**: scan the answer for text in square brackets, collect each id once, and keep the order of first appearance.
+        2. **`quoteSupported`**: normalize both texts so that capital letters and stray spaces do not matter, then test whether the chunk contains the quote. An empty quote must not count as supported.
+        3. **`verifyCitations`**: for each claim, look the id up first. If it is missing, report `unknown_id`. If it exists, test the quote against **that chunk only** and report `ok` or `quote_not_found`.
+
+        The tests include a claim whose quote exists in a different chunk than the one it cites. That is the classic "real id, wrong evidence" case a membership check alone would miss.
+steps: []

@@ -1,0 +1,134 @@
+id: hallucinations-lab
+title: "A crude grounding check"
+concept_id: hallucinations
+intro_md: |
+  One defence against hallucinations is to compare each sentence of an answer with the source text you supplied and flag what the source does not support.
+  In the sandbox you will build a **very crude** version of that check: it only counts how many of a sentence's meaningful words appear in the source. It cannot understand meaning, so it is a teaching toy, not a real hallucination detector.
+  The sandbox runs your JavaScript in your browser only, on hand-written toy text.
+sandbox:
+  language: javascript
+  task_md: |
+    Build **`contentWords`**, **`supportRatio`** and **`flagUnsupported`**.
+    Press **Check answer** to run the tests; press **Run** to try your code and see anything you `console.log`.
+  starter_code: |
+    // A crude word-overlap grounding check. It does NOT understand meaning.
+
+    const STOPWORDS = new Set([
+      "the", "a", "an", "is", "are", "was", "were", "be", "of", "to", "in", "on",
+      "at", "by", "for", "with", "and", "or", "it", "its", "this", "that", "as",
+    ]);
+
+    // Step 1. The meaningful words of a sentence: lowercase, only letters and digits,
+    // stopwords removed, no duplicates, in order of first appearance.
+    // contentWords("The Refund is processed in 5 days.") -> ["refund", "processed", "5", "days"]
+    function contentWords(sentence) {
+      // TODO
+      return [];
+    }
+
+    // Step 2. The share of the sentence's content words that also appear among the source's
+    // content words, from 0 to 1. A sentence with no content words has nothing to check: return 1.
+    function supportRatio(sentence, source) {
+      // TODO
+      return 0;
+    }
+
+    // Step 3. Split the answer into sentences (cut after . ! or ?, trim, drop empty pieces)
+    // and return the sentences whose supportRatio is LESS THAN threshold, in order.
+    function flagUnsupported(answer, source, threshold) {
+      // TODO
+      return [];
+    }
+
+    // Try it out:
+    const source = "Refunds take 5 business days after approval. Shipping costs 4 dollars.";
+    const answer = "Refunds take 50 business days. Premium members get free shipping worldwide.";
+    console.log(flagUnsupported(answer, source, 0.9));
+  solution_code: |
+    const STOPWORDS = new Set([
+      "the", "a", "an", "is", "are", "was", "were", "be", "of", "to", "in", "on",
+      "at", "by", "for", "with", "and", "or", "it", "its", "this", "that", "as",
+    ]);
+
+    function contentWords(sentence) {
+      const seen = new Set();
+      const result = [];
+      for (const word of sentence.toLowerCase().match(/[a-z0-9]+/g) || []) {
+        if (!STOPWORDS.has(word) && !seen.has(word)) {
+          seen.add(word);
+          result.push(word);
+        }
+      }
+      return result;
+    }
+
+    function supportRatio(sentence, source) {
+      const words = contentWords(sentence);
+      if (words.length === 0) return 1;
+      const sourceWords = new Set(contentWords(source));
+      const supported = words.filter((word) => sourceWords.has(word)).length;
+      return supported / words.length;
+    }
+
+    function flagUnsupported(answer, source, threshold) {
+      const sentences = (answer.match(/[^.!?]+[.!?]*/g) || [])
+        .map((s) => s.trim())
+        .filter((s) => s !== "");
+      return sentences.filter((s) => supportRatio(s, source) < threshold);
+    }
+  tests:
+    - name: "contentWords lowercases and drops stopwords"
+      expr: 'contentWords("The Refund is processed in 5 days.")'
+      expected: ["refund", "processed", "5", "days"]
+    - name: "contentWords removes duplicate words"
+      expr: 'contentWords("refund Refund REFUND")'
+      expected: ["refund"]
+    - name: "contentWords of empty text is an empty list"
+      expr: 'contentWords("")'
+      expected: []
+    - name: "supportRatio is 1 when every content word is in the source"
+      expr: 'supportRatio("Refunds take 5 business days.", "Refunds take 5 business days after approval.")'
+      expected: 1
+    - name: "supportRatio drops when a number differs"
+      expr: 'supportRatio("Refunds take 50 business days.", "Refunds take 5 business days after approval.")'
+      expected: 0.8
+    - name: "supportRatio is 1 for a sentence with no content words"
+      expr: 'supportRatio("It is.", "Anything at all.")'
+      expected: 1
+    - name: "flagUnsupported returns only the unsupported sentences"
+      expr: 'flagUnsupported("Refunds take 5 business days. Premium members get free shipping worldwide.", "Refunds take 5 business days after approval. Shipping costs 4 dollars.", 0.6)'
+      expected: ["Premium members get free shipping worldwide."]
+    - name: "flagUnsupported flags only ratios strictly below the threshold"
+      expr: '[flagUnsupported("Refunds take 50 business days.", "Refunds take 5 business days after approval.", 0.8), flagUnsupported("Refunds take 50 business days.", "Refunds take 5 business days after approval.", 0.9)]'
+      expected: [[], ["Refunds take 50 business days."]]
+    - name: "flagUnsupported returns an empty list for an empty answer"
+      expr: 'flagUnsupported("", "Some source text.", 0.5)'
+      expected: []
+  hints:
+    - "`contentWords`: lowercase the sentence, then `sentence.toLowerCase().match(/[a-z0-9]+/g)` gives every run of letters and digits (or `null` when there are none, so use `|| []`)."
+    - "Loop over those words, skipping any that are in `STOPWORDS` or already collected. A `Set` called `seen` makes the duplicate check easy."
+    - "`supportRatio`: get the sentence's words, return 1 if there are none, build a `Set` from `contentWords(source)`, and divide the number of sentence words found in that set by the total number of sentence words."
+    - "`flagUnsupported`: `answer.match(/[^.!?]+[.!?]*/g)` returns the sentences with their punctuation (or `null` for empty text). Trim each one, drop empty strings, and `filter` with `supportRatio(s, source) < threshold`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A hallucination is fluent text that the source does not support. One defence is to **check each claim against the evidence you supplied**: for every sentence in the answer, can you find support in the source?
+
+        You will write a crude lexical version of that check from three small functions: pick out a sentence's meaningful words, measure how many appear in the source, and flag the sentences that fall below a threshold.
+    - title: "Background: what the check can and cannot do"
+      body_md: |
+        Claude's guidance suggests verifying each claim by finding a supporting quote and retracting claims that have none. A real check looks for a supporting passage or quote. Your toy looks only at **word overlap**.
+
+        What it catches: invented details (`premium`, `worldwide`) and changed numbers (`50` instead of `5`), because the new words are missing from the source.
+
+        What it misses: a claim that reverses the source by dropping or adding a small word, such as "Refunds are available" when the source says refunds are *not* available, and a correct paraphrase that uses different words. It also does not stem words, so `refund` and `refunds` differ.
+
+        **Simplifications.** A tiny stopword list, no stemming, and a sentence splitter that cuts after `.`, `!` or `?` (so it would split `3.5`). Treat the output as a prompt for human review, never as proof.
+    - title: "Approach: step by step"
+      body_md: |
+        1. **`contentWords`**: extract lowercase words with a regular expression, skip stopwords, and keep each word once.
+        2. **`supportRatio`**: the fraction of the sentence's content words that also appear in the source's content words. If the sentence has none, there is nothing to contradict, so return 1.
+        3. **`flagUnsupported`**: split the answer into sentences and keep those whose ratio is **strictly less than** the threshold. Because of "strictly", a sentence exactly at the threshold is not flagged.
+
+        Use **Run** to see which sentences of the sample answer are flagged at different thresholds, and try rewording the answer to fool the check.
+steps: []

@@ -4,12 +4,14 @@ world: rag
 title: Reranking
 prerequisites: [hybrid-search]
 difficulty: intermediate
-lab: null
+lab: reranking-lab
 sources:
   - {title: "Sentence Transformers docs: Retrieve & Re-Rank", url: "https://sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html"}
   - {title: "Sentence Transformers docs: Cross-Encoders", url: "https://sbert.net/examples/cross_encoder/applications/README.html"}
-  - {title: "pgvector README (re-ranking, hybrid search)", url: "https://github.com/pgvector/pgvector"}
-last_verified: 2026-12-25
+  - {title: "LangChain docs: Improve retrieval quality (rerank retrieved documents)", url: "https://docs.langchain.com/oss/python/langchain/retrieval-optimization.md"}
+  - {title: "Anthropic: Contextual Retrieval (reranking section)", url: "https://www.anthropic.com/research/contextual-retrieval"}
+  - {title: "pgvector README (hybrid search, re-ranking)", url: "https://github.com/pgvector/pgvector"}
+last_verified: 2026-12-27
 questions:
   - id: q-reranking-1
     type: ordering
@@ -37,38 +39,88 @@ questions:
     prompt: "The best chunk is not among the 100 candidates your retriever returned. What will the reranker do?"
     options:
       - "Find it anyway, since it sees the whole index"
-      - "Rank the candidates it was given; it cannot add a chunk that was not retrieved"
       - "Rewrite the query automatically"
       - "Re-embed the whole corpus"
-    correct: 1
+      - "Rank the candidates it was given; it cannot add a chunk that was not retrieved"
+    correct: 3
 ---
-**Reranking** is a second pass over retrieved candidates. A fast first-stage retriever (vector, keyword or hybrid) returns a broad list, then a slower and more accurate model reorders it so the best chunks come first.
+## What it is
+
+**Reranking** is a second pass over search results. A fast **first-stage retriever** (vector search, keyword search or both) searches the whole collection and returns a broad list of **candidates**. A **reranker** then re-scores just those candidates, more carefully, and reorders them so the best chunks come first.
+
+Key terms:
+
+- **Retriever:** the component that finds candidate chunks quickly.
+- **Relevance score:** a number saying how well one chunk answers one query.
+- **Top-n:** the few best chunks you keep after reranking.
 
 ## Why it matters
 
-First-stage retrieval has to be cheap, because it searches the whole collection. That speed costs accuracy: some returned candidates are only loosely relevant, and the best one may sit at position 12. Since a prompt has room for only a few chunks, ordering matters. Reranking improves the top of the list without making the whole search slow.
+A first-stage retriever must be cheap because it touches every chunk, so its ordering is rough. A chunk that truly answers the question may sit at position 12, while a loosely related one sits at position 2. A prompt has room for only a few chunks, and extra irrelevant text costs tokens and can distract the model.
 
-## Bi-encoders and cross-encoders
+Anthropic's contextual-retrieval write-up describes the benefit directly: reranking passes only the most relevant chunks to the model, which improves answers and reduces the cost and latency of generation. LangChain's guide says reranking usually gives the largest single quality gain among its retrieval techniques.
 
-The embedding models used for first-stage search are **bi-encoders**: they embed the query and each document *independently*, so document vectors can be computed in advance and indexed.
+## When to use it
 
-A **cross-encoder** passes the query and one candidate through the model *together* and outputs a single relevance score. Because it looks at both at once, it is generally more accurate, according to Sentence Transformers' documentation. The cost is that it produces no reusable embeddings: every (query, candidate) pair must be scored at query time, which is too slow for a large collection. So the standard recipe is **retrieve and re-rank**:
+Reach for reranking when:
+
+- the right chunk is usually in your top 20 to 100 but often not in your top 3 to 5;
+- your prompt budget only fits a handful of chunks;
+- you already use hybrid search and the results are relevant but poorly ordered.
+
+You can skip it when the collection is tiny, when the first-stage order is already good enough on your own test questions, or when the extra latency is not acceptable. Measure first.
+
+## How it works
+
+1. **Retrieve a broad list.** Ask the first stage for many more candidates than you will use. The Sentence Transformers docs give about 100 as an example, and Anthropic's experiment started from 150.
+2. **Score each pair.** The reranker takes the query and one candidate and returns one relevance score.
+3. **Sort.** Order candidates by score, highest first. Decide in advance what happens on ties, for example keep the retriever's order.
+4. **Cut.** Keep only the top few for the prompt.
 
 ```python
-candidates = retriever.search(query, top_k=100)            # fast, broad
-scores = cross_encoder.predict([(query, c.text) for c in candidates])
-ranked = sorted(zip(scores, candidates), reverse=True)     # best first
-prompt_chunks = [c for _, c in ranked[:5]]                 # keep a few
+candidates = retriever.search(query, top_k=100)             # fast, broad
+scores = reranker.score([(query, c.text) for c in candidates])
+ranked = sorted(zip(scores, candidates), key=lambda p: p[0], reverse=True)
+prompt_chunks = [c for _, c in ranked[:5]]                  # keep a few
 ```
 
-The documentation's example retrieves about 100 candidates and reranks those. pgvector's README also lists a cross-encoder as one way to combine hybrid results.
+The first stage uses a **bi-encoder**: it embeds the query and each document separately, so document vectors are computed once and indexed. A **cross-encoder** instead passes the query and a candidate through the model together, which lets it compare them through attention across both texts. Sentence Transformers' documentation says this gives better accuracy, but a cross-encoder produces no reusable embeddings, so it is impractical over a large collection. Hence the two-stage design.
 
-## Trade-offs
+## Types and variants
 
-- **Latency and cost:** every query adds model calls proportional to the number of candidates. Choose the candidate count by measuring.
-- **Recall ceiling:** a reranker only reorders what it receives. If the right chunk was not retrieved, it cannot appear. Improve first-stage recall (chunking, hybrid search) before expecting reranking to fix it.
-- **Model fit:** test any reranker on your own questions before trusting it.
+| Reranker | What it is | Trade-off |
+|---|---|---|
+| Cross-encoder you host | A model that scores (query, passage) pairs, run locally | No per-call fee, but you run and scale it |
+| Hosted rerank API | A provider scores your candidates over an API (LangChain's examples include Cohere and Voyage AI) | Simple to adopt; adds a network call per search |
+| Re-score with fuller vectors | Search a compact or partial index first, then reorder the shortlist with the original vectors (pgvector's README shows this for binary quantization) | Cheap and needs no extra model, but it only recovers accuracy lost to compression |
 
-## A common mistake
+Whichever you choose, the contract is the same: candidates in, a better order out.
 
-Reranking and then passing all candidates to the model anyway. The benefit comes from cutting the list to the few best chunks, which also saves prompt tokens.
+## Worked example
+
+Toy data, with a **word-overlap scorer** standing in for a real model. The query is `refund window days`, and the score is how many distinct query words appear in the chunk.
+
+| Retriever order | Chunk text | Score |
+|---|---|---|
+| 1 | c1: Shipping takes five days | 1 |
+| 2 | c2: Refund window is 30 days | 3 |
+| 3 | c3: Refund requests need a receipt | 1 |
+| 4 | c4: Our office dog is called Rex | 0 |
+
+Sorted by score, keeping the top 2, gives `c2, c1`. `c1` and `c3` tie at 1, so `c1` wins because the retriever ranked it first.
+
+The sample list also shows a limit. If the chunk that answers the question were not among these four, no scoring could bring it back. A reranker only reorders what it receives, so first-stage recall sets the ceiling. A real cross-encoder would also score meaning, not just shared words.
+
+## Common mistakes
+
+- **Reranking and then sending everything anyway.** The gain comes from cutting the list to the few best chunks.
+- **Expecting it to fix missing chunks.** Improve chunking, filters and hybrid search first, and check recall@k on the candidate list.
+- **Ignoring cost.** Every query adds scoring work that grows with the number of candidates. LangChain notes that hosted rerankers add an API call per retrieval. Choose the candidate count by measuring.
+- **Trusting a reranker blindly.** Test it on your own labeled questions; a model that works on one domain may not on yours.
+
+## Key takeaways
+
+- Reranking is a slow, accurate second pass over a short candidate list from a fast first stage.
+- A cross-encoder reads query and passage together; it is more accurate than a bi-encoder but too slow for a whole collection.
+- It can only reorder what the retriever returned, so first-stage recall caps the result.
+- Keep only the top few after reranking, and measure the latency and quality change on your own data.

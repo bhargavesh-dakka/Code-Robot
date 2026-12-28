@@ -1,0 +1,120 @@
+id: agentic-rag-lab
+title: "The agent loop"
+concept_id: agentic-rag
+intro_md: |
+  In agentic RAG a controller decides, step by step, whether to search again, answer, or stop. You will write that **controller loop** against a **simulated search tool** with a hard step limit.
+  The sandbox on the right runs your JavaScript in your browser only. No language model is involved: the "agent" is a plain function that follows rules you write.
+sandbox:
+  language: javascript
+  task_md: |
+    Write **`decide`** (one decision) and **`runAgent`** (the loop that uses it). Press **Check answer** to run the tests; press **Run** to try your loop and read the trace you log.
+  starter_code: |
+    // A toy agent loop. "needs" is the list of facts the answer requires, e.g. ["refund", "shipping"].
+    // search(query) is a simulated retrieval tool: it returns an array of chunk strings.
+
+    // Step 1. Decide what to do next. `state` looks like:
+    //   { needs: ["refund", "shipping"], found: ["refund"], searches: 1, maxSteps: 3 }
+    // Return exactly one of "answer", "search" or "give_up".
+    //   - answer   : every need is already in `found` (this also covers an empty needs list)
+    //   - give_up  : something is still missing AND the step limit is used up (searches >= maxSteps)
+    //   - search   : something is missing and there are steps left
+    function decide(state) {
+      // TODO
+      return "search";
+    }
+
+    // Step 2. Run the loop. Repeat: ask decide(...) what to do.
+    //   - "search": query = the FIRST need that is not found yet. Add "search: " + query to the trace,
+    //     count one search, call search(query), and mark the need as found when any returned chunk
+    //     contains the query text (ignore upper/lower case).
+    //   - "answer" or "give_up": add that word to the trace and stop.
+    // Return { outcome, trace, found } where outcome is the last action.
+    function runAgent(needs, search, maxSteps) {
+      // TODO
+      return { outcome: "", trace: [], found: [] };
+    }
+
+    // Try it out:
+    const fakeSearch = (query) => (query === "refund" ? ["The refund window is 30 days"] : []);
+    console.log(runAgent(["refund", "shipping"], fakeSearch, 3));
+  solution_code: |
+    function decide(state) {
+      const allFound = state.needs.every((need) => state.found.includes(need));
+      if (allFound) return "answer";
+      if (state.searches >= state.maxSteps) return "give_up";
+      return "search";
+    }
+
+    function runAgent(needs, search, maxSteps) {
+      const found = [];
+      const trace = [];
+      let searches = 0;
+      while (true) {
+        const action = decide({ needs, found, searches, maxSteps });
+        if (action !== "search") {
+          trace.push(action);
+          return { outcome: action, trace, found };
+        }
+        const query = needs.find((need) => !found.includes(need));
+        trace.push("search: " + query);
+        searches++;
+        const chunks = search(query);
+        if (chunks.some((chunk) => chunk.toLowerCase().includes(query.toLowerCase()))) {
+          found.push(query);
+        }
+      }
+    }
+  tests:
+    - name: "decide answers at once when nothing is needed"
+      expr: 'decide({ needs: [], found: [], searches: 0, maxSteps: 3 })'
+      expected: "answer"
+    - name: "decide searches when a need is missing and steps remain"
+      expr: 'decide({ needs: ["refund", "shipping"], found: ["refund"], searches: 1, maxSteps: 3 })'
+      expected: "search"
+    - name: "decide answers when everything is found, even at the step limit"
+      expr: 'decide({ needs: ["refund"], found: ["refund"], searches: 3, maxSteps: 3 })'
+      expected: "answer"
+    - name: "decide gives up when a need is missing and the limit is reached"
+      expr: 'decide({ needs: ["refund", "shipping"], found: ["refund"], searches: 3, maxSteps: 3 })'
+      expected: "give_up"
+    - name: "runAgent searches once per need, then answers"
+      expr: 'runAgent(["refund", "shipping"], (q) => q === "refund" ? ["Refund window: 30 days"] : q === "shipping" ? ["Shipping takes 5 days"] : [], 4)'
+      expected: { outcome: "answer", trace: ["search: refund", "search: shipping", "answer"], found: ["refund", "shipping"] }
+    - name: "runAgent answers without searching when nothing is needed"
+      expr: 'runAgent([], (q) => ["should never be called"], 3)'
+      expected: { outcome: "answer", trace: ["answer"], found: [] }
+    - name: "runAgent keeps retrying a missing need until the limit, then gives up"
+      expr: 'runAgent(["refund", "shipping"], (q) => q === "refund" ? ["Refund window: 30 days"] : [], 3)'
+      expected: { outcome: "give_up", trace: ["search: refund", "search: shipping", "search: shipping", "give_up"], found: ["refund"] }
+    - name: "runAgent with a limit of 0 gives up without searching"
+      expr: 'runAgent(["refund"], (q) => ["Refund window: 30 days"], 0)'
+      expected: { outcome: "give_up", trace: ["give_up"], found: [] }
+    - name: "runAgent matches the need in a chunk ignoring case"
+      expr: 'runAgent(["refund"], (q) => ["The REFUND window is 30 days"], 2)'
+      expected: { outcome: "answer", trace: ["search: refund", "answer"], found: ["refund"] }
+  hints:
+    - "For `decide`: check the cases in a sensible order. Ask first whether the job is finished (every need is in `found`), because that must win even when the step limit has just been reached."
+    - "`state.needs.every((need) => state.found.includes(need))` is true for an empty list, which gives you the \"nothing needed\" case for free. Only after that, compare `state.searches` with `state.maxSteps`."
+    - "For `runAgent`: keep `found`, `trace` and a `searches` counter outside a `while (true)` loop. At the top of each round call `decide({ needs, found, searches, maxSteps })`. When it does not say \"search\", push the action into the trace and `return` the result object."
+    - "When the action is \"search\", the query is `needs.find((need) => !found.includes(need))`. Push `\"search: \" + query`, increase `searches`, call `search(query)`, and push the query into `found` if `chunks.some((chunk) => chunk.toLowerCase().includes(query.toLowerCase()))`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        In classic two-step RAG the pipeline always retrieves once and then answers. In **agentic RAG**, retrieval is a **tool** the agent may call zero, one or many times: it decides whether it needs outside information, what to search for, whether the results are enough, and when to stop.
+
+        You will write the control logic around that choice: a `decide` function that picks the next action, and a `runAgent` loop that carries it out and records a **trace** (the log of what the agent did).
+    - title: "Background: why a step limit matters"
+      body_md: |
+        LangChain's retrieval docs describe agentic RAG as flexible but lower control, with variable latency, compared with a fixed two-step pipeline. Every extra loop is another model call, and an agent can keep searching for something that is not in the knowledge base.
+
+        Two safeguards appear in your code: an **evidence check** (stop and answer when the needs are covered) and a **hard cap** on searches (stop and say so when they are not).
+
+        **Simplifications made here:** a real agent is a language model that writes its own queries and judges the results. Your `decide` is three fixed rules, the "query" is simply the next missing fact, and a retry repeats the same query. The point is the loop structure, not the intelligence.
+    - title: "Approach, step by step"
+      body_md: |
+        1. **`decide`**: answer if nothing is missing; otherwise give up if the cap is reached; otherwise search. The order of the checks is the whole trick.
+        2. **`runAgent`**: loop. Ask `decide`. If it says search, pick the first missing need, record the step, call the tool, and update `found` from the returned chunks. If it says anything else, record it and return.
+        3. Check the trace in the tests: it must show every search the agent made, in order, ending with `answer` or `give_up`.
+
+        When you press Run, read the trace like a log file. Logging every query and result is also how you would debug a real agent.
+steps: []
