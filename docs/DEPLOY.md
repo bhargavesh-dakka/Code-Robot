@@ -44,6 +44,19 @@ The app creates its tables on startup (Alembic migrations), so the empty databas
 Push to the tracked branch; Render rebuilds and redeploys automatically. Content is baked into the image, so lesson edits
 need a redeploy. Run `python -m app.cli validate` (from `backend\`) before pushing.
 
+## Optional: frontend on AWS Amplify
+
+Amplify Hosting runs the Next.js frontend only; it cannot run the FastAPI backend, which stays on Render + Neon.
+
+1. Deploy the backend first (above) and note its https URL.
+2. In the Amplify console: **Create new app → GitHub → this repo → branch**. Tick "My app is a monorepo" with root
+   `frontend`; Amplify picks up [`amplify.yml`](../amplify.yml).
+3. Add the environment variable `API_ORIGIN` = your Render URL (no trailing slash).
+4. Deploy. `/api/*` is rewritten to the backend, so the cookie stays first-party.
+
+Not verified: no AWS account was available here, so this config is untested. AWS pricing and free-tier terms were not
+checked, and an account with a payment method is normally required.
+
 ## What has and has not been verified
 
 Verified: Postgres URL handling and the Alembic DDL (`tests/test_postgres_support.py`); the blueprint and Dockerfile stay
