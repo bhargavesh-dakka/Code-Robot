@@ -1,0 +1,192 @@
+id: oop-lab
+title: "A small shop model"
+concept_id: oop
+intro_md: |
+  You will model a tiny shop with classes: a **`Product`**, a **`SaleProduct`** that inherits from it, and a **`Cart`** that holds products.
+  Along the way you will write `__init__`, override a method, call `super()`, and give each class a readable `__repr__`.
+  Prices are whole cents, so the arithmetic is exact. Everything runs in your browser.
+sandbox:
+  language: python
+  task_md: |
+    Complete the three classes **`Product`**, **`SaleProduct`** and **`Cart`**.
+    Press **Run** to print a few objects, or **Check answer** to run the tests.
+  starter_code: |
+    class Product:
+        """Something for sale. Prices are whole cents (150 means 1.50)."""
+
+        def __init__(self, name, price_cents):
+            # TODO: store both values on the instance
+            pass
+
+        def final_price(self):
+            # TODO: the price a customer pays, in cents
+            return 0
+
+        def __repr__(self):
+            # TODO: return text such as "Product('Pen', 150)"
+            return "Product"
+
+
+    class SaleProduct(Product):
+        """A Product with a percentage taken off."""
+
+        def __init__(self, name, price_cents, percent_off):
+            # TODO: reuse the parent's __init__ with super(), then store percent_off
+            pass
+
+        def final_price(self):
+            # TODO: override: price_cents reduced by percent_off, rounded down to whole cents
+            return 0
+
+        def __repr__(self):
+            # TODO: return text such as "SaleProduct('Pen', 200, 25)"
+            return "SaleProduct"
+
+
+    class Cart:
+        """Holds products with quantities."""
+
+        def __init__(self):
+            # TODO: give every cart its OWN empty list of (product, quantity) pairs
+            pass
+
+        def add(self, product, quantity=1):
+            # TODO: store the pair, then return self so calls can be chained
+            return self
+
+        def total_cents(self):
+            # TODO: sum final_price() * quantity over everything in the cart
+            return 0
+
+        def __len__(self):
+            # TODO: the number of units in the cart (add the quantities)
+            return 0
+
+        def __repr__(self):
+            # TODO: return text such as "Cart(units=3)"
+            return "Cart"
+
+
+    # Try it out:
+    cart = Cart().add(Product("Pen", 150), 2).add(SaleProduct("Book", 1000, 10))
+    print(cart, cart.total_cents())
+  solution_code: |
+    class Product:
+        """Something for sale. Prices are whole cents (150 means 1.50)."""
+
+        def __init__(self, name, price_cents):
+            self.name = name
+            self.price_cents = price_cents
+
+        def final_price(self):
+            return self.price_cents
+
+        def __repr__(self):
+            return f"Product({self.name!r}, {self.price_cents})"
+
+
+    class SaleProduct(Product):
+        """A Product with a percentage taken off."""
+
+        def __init__(self, name, price_cents, percent_off):
+            super().__init__(name, price_cents)
+            self.percent_off = percent_off
+
+        def final_price(self):
+            return self.price_cents * (100 - self.percent_off) // 100
+
+        def __repr__(self):
+            return f"SaleProduct({self.name!r}, {self.price_cents}, {self.percent_off})"
+
+
+    class Cart:
+        """Holds products with quantities."""
+
+        def __init__(self):
+            self.lines = []
+
+        def add(self, product, quantity=1):
+            self.lines.append((product, quantity))
+            return self
+
+        def total_cents(self):
+            return sum(product.final_price() * quantity for product, quantity in self.lines)
+
+        def __len__(self):
+            return sum(quantity for _, quantity in self.lines)
+
+        def __repr__(self):
+            return f"Cart(units={len(self)})"
+
+
+    cart = Cart().add(Product("Pen", 150), 2).add(SaleProduct("Book", 1000, 10))
+    print(cart, cart.total_cents())
+  tests:
+    - name: "Product repr shows the class name and its values"
+      expr: 'repr(Product("Pen", 150))'
+      expected: "Product('Pen', 150)"
+    - name: "Product final_price is its plain price"
+      expr: 'Product("Pen", 150).final_price()'
+      expected: 150
+    - name: "SaleProduct is a Product and keeps the values set up by the parent"
+      expr: '(lambda p: [isinstance(p, Product), p.name, p.price_cents, p.percent_off])(SaleProduct("Pen", 200, 25))'
+      expected: [true, "Pen", 200, 25]
+    - name: "SaleProduct final_price takes the percentage off and rounds down"
+      expr: '[SaleProduct("Pen", 200, 25).final_price(), SaleProduct("Pen", 200, 0).final_price(), SaleProduct("Gum", 99, 10).final_price()]'
+      expected: [150, 200, 89]
+    - name: "SaleProduct repr includes the discount"
+      expr: 'repr(SaleProduct("Pen", 200, 25))'
+      expected: "SaleProduct('Pen', 200, 25)"
+    - name: "an empty cart totals 0 and has length 0"
+      expr: '[Cart().total_cents(), len(Cart())]'
+      expected: [0, 0]
+    - name: "cart total mixes plain and sale products"
+      expr: 'Cart().add(Product("Pen", 150), 2).add(SaleProduct("Book", 1000, 10)).total_cents()'
+      expected: 1200
+    - name: "each cart keeps its own items"
+      expr: '(lambda a, b: [len(a.add(Product("Pen", 150), 3)), len(b)])(Cart(), Cart())'
+      expected: [3, 0]
+    - name: "cart repr reports the number of units"
+      expr: 'repr(Cart().add(Product("Pen", 150), 2).add(Product("Cap", 500)))'
+      expected: "Cart(units=3)"
+  hints:
+    - "Start with `Product`. Methods reach instance data through `self`, so `__init__` must store both arguments on it, and `final_price` just reads one of them back."
+    - "For each `__repr__`, an f-string can insert a value with `!r`, which uses `repr()` and so adds the quotes around a string. Build the text in the shape shown in the TODO comment."
+    - "`SaleProduct.__init__` should let the parent do its part with `super()` before storing the extra value. For the price, multiply by what remains after the discount and use integer division so it rounds down. Create the `Cart` list inside `__init__`, not at class level, or every cart would share one list."
+    - "Near-solution: `super().__init__(name, price_cents)` then `self.percent_off = percent_off`; `final_price` is `self.price_cents * (100 - self.percent_off) // 100`; `Cart.__init__` sets `self.lines = []`. `total_cents` sums `product.final_price() * quantity` over the lines, and `__len__` sums just the quantities."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Object-oriented programming bundles **data** and the **functions that work on it** into one unit, a *class*. In this exercise you model a small shop:
+
+        - `Product`: a name and a price.
+        - `SaleProduct`: a product with a discount. It **inherits** from `Product` and **overrides** one method.
+        - `Cart`: a container that works with *any* product, because every product answers `final_price()`.
+
+        Prices are whole cents (an `int`), which avoids rounding surprises from decimal fractions.
+    - title: "Background: the parts of a class"
+      body_md: |
+        ```python
+        class Dog:
+            def __init__(self, name):   # runs when you write Dog("Fido")
+                self.name = name        # an instance attribute, unique to this object
+
+            def speak(self):            # a method: self is the instance it was called on
+                return self.name + " says woof"
+
+            def __repr__(self):         # the text shown by repr() and in the console
+                return f"Dog({self.name!r})"
+        ```
+
+        - **`self`** is the first parameter of a method. It is a naming convention, not a keyword. Python passes the instance in for you.
+        - **Inheritance:** `class SaleProduct(Product)` makes `Product` the base class. Names that the subclass does not define are looked up in the base class.
+        - **Override:** a method with the same name in the subclass replaces the base one for instances of the subclass.
+        - **`super()`** gives access to the parent's version of a method, usually used inside `__init__`.
+        - **`__repr__`** should be informative and unambiguous. If it can, make it look like the code that would create the object.
+    - title: "Approach: build it from the bottom up"
+      body_md: |
+        1. **`Product`.** Store the two values in `__init__`. `final_price` returns the stored price. `__repr__` builds a string such as `Product('Pen', 150)`; the `!r` in an f-string uses `repr()` on the name, which adds the quotes.
+        2. **`SaleProduct`.** Let `super().__init__` do the work the parent already knows how to do, then add `percent_off`. The new `final_price` works out what share of the price remains after the discount, using integer division so the result rounds down.
+        3. **`Cart`.** Keep a list of `(product, quantity)` pairs created **inside** `__init__`. `total_cents` loops over it and calls `final_price()` on each product. The cart never checks which class a product is. That is **polymorphism**: the right version of the method runs for each object.
+        4. **`add` returns `self`**, which lets calls chain: `Cart().add(a).add(b)`.
+steps: []

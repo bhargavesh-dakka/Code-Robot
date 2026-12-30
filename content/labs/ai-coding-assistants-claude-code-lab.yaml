@@ -1,0 +1,173 @@
+id: ai-coding-assistants-claude-code-lab
+title: "Brief and review an AI change"
+concept_id: ai-coding-assistants-claude-code
+intro_md: |
+  You will build two small review helpers that a careful developer applies around **any** AI coding assistant: a **task brief builder** and a **diff reviewer**.
+  This is a **simulation of the habit, not Claude Code itself**. No assistant is called, and the diffs are plain Python data. The point is the checklist: a clear scope, tests that go with code, no secrets, and a diff small enough to read.
+  The sandbox runs your Python for real, in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    This lab is a **simulation**: no AI assistant runs. Implement **`in_scope`**, **`is_test_file`**, **`review_diff`** and **`build_brief`**.
+    Press **Check answer** to run the tests. **Run** shows anything you `print`.
+  starter_code: |
+    import re
+
+    # A change is a dict: {"path": "src/app.py", "added": ["new line", ...], "removed": ["old line", ...]}.
+    # "removed" may be missing.
+
+    # Step 1. Is `path` inside the allowed scope? `allowed` is a list of entries.
+    # An entry ending in "/" is a directory (everything under it is in scope).
+    # Any other entry is one exact file path. Watch out: "src2/a.py" is NOT inside "src/".
+    def in_scope(path, allowed):
+        # TODO
+        return False
+
+
+    # Step 2. A test file lives under "tests/" or has a file name starting with "test_".
+    def is_test_file(path):
+        # TODO
+        return False
+
+
+    # Step 3. Review a proposed diff. Return {"approved": bool, "problems": [str, ...]}.
+    # Problems, in this order of rules (one entry per file for rules 1 and 3):
+    #   1. "out of scope: <path>"        - the path is not in scope
+    #   2. "no tests changed"            - a non-test .py file changed but no test file did
+    #   3. "possible secret: <path>"     - an added line looks like  name = "value"  where name is
+    #                                      api_key, api-key, apikey, secret, password or token
+    #                                      (any case)
+    #   4. "diff too large: <n> lines (max <max_lines>)" - added + removed lines exceed max_lines
+    # approved is True only when there are no problems.
+    def review_diff(changes, allowed, max_lines=100):
+        # TODO
+        return {"approved": False, "problems": []}
+
+
+    # Step 4. Build a task brief for an assistant: plain text, one line per item, no trailing newline.
+    #   Goal: <goal>
+    #   Files in scope:
+    #   - <file>            (one line per file, or "- none" if the list is empty)
+    #   Constraints:
+    #   - <constraint>      (one line per constraint, or "- none" if the list is empty)
+    #   Done when: `<check>` passes
+    def build_brief(goal, files, constraints, check):
+        # TODO
+        return ""
+  solution_code: |
+    import re
+
+    SECRET_PATTERN = re.compile(
+        r"""\b(api[_-]?key|secret|password|token)\b\s*=\s*['"][^'"]+['"]""",
+        re.IGNORECASE,
+    )
+
+
+    def in_scope(path, allowed):
+        for entry in allowed:
+            if entry.endswith("/"):
+                if path.startswith(entry):
+                    return True
+            elif path == entry:
+                return True
+        return False
+
+
+    def is_test_file(path):
+        name = path.split("/")[-1]
+        return path.startswith("tests/") or name.startswith("test_")
+
+
+    def review_diff(changes, allowed, max_lines=100):
+        problems = []
+        for change in changes:
+            if not in_scope(change["path"], allowed):
+                problems.append(f"out of scope: {change['path']}")
+
+        code_changed = any(
+            c["path"].endswith(".py") and not is_test_file(c["path"]) for c in changes
+        )
+        tests_changed = any(is_test_file(c["path"]) for c in changes)
+        if code_changed and not tests_changed:
+            problems.append("no tests changed")
+
+        for change in changes:
+            if any(SECRET_PATTERN.search(line) for line in change.get("added", [])):
+                problems.append(f"possible secret: {change['path']}")
+
+        total = sum(len(c.get("added", [])) + len(c.get("removed", [])) for c in changes)
+        if total > max_lines:
+            problems.append(f"diff too large: {total} lines (max {max_lines})")
+
+        return {"approved": not problems, "problems": problems}
+
+
+    def build_brief(goal, files, constraints, check):
+        lines = [f"Goal: {goal}", "Files in scope:"]
+        lines += [f"- {f}" for f in files] or ["- none"]
+        lines.append("Constraints:")
+        lines += [f"- {c}" for c in constraints] or ["- none"]
+        lines.append(f"Done when: `{check}` passes")
+        return "\n".join(lines)
+  tests:
+    - name: "in_scope accepts exact files and files under a directory, but not look-alike directories"
+      expr: '[in_scope("src/app.py", ["src/app.py"]), in_scope("src/pkg/util.py", ["src/"]), in_scope("src2/util.py", ["src/"])]'
+      expected: [true, true, false]
+    - name: "is_test_file recognises tests/ and test_ names only"
+      expr: '[is_test_file("tests/test_a.py"), is_test_file("src/test_b.py"), is_test_file("src/app.py"), is_test_file("src/latest.py")]'
+      expected: [true, true, false, false]
+    - name: "review_diff approves a small in-scope change that comes with a test"
+      expr: 'review_diff([{"path": "src/app.py", "added": ["x = 1"], "removed": ["x = 0"]}, {"path": "tests/test_app.py", "added": ["assert x == 1"]}], ["src/", "tests/"])'
+      expected: {"approved": true, "problems": []}
+    - name: "review_diff flags a file outside the allowed scope"
+      expr: 'review_diff([{"path": "README.md", "added": ["hi"]}, {"path": "deploy/run.sh", "added": ["echo hi"]}], ["README.md"])'
+      expected: {"approved": false, "problems": ["out of scope: deploy/run.sh"]}
+    - name: "review_diff asks for tests when code changes but tests do not"
+      expr: '[review_diff([{"path": "src/app.py", "added": ["x = 1"]}], ["src/"])["problems"], review_diff([{"path": "docs/notes.md", "added": ["text"]}], ["docs/"])["approved"]]'
+      expected: [["no tests changed"], true]
+    - name: "review_diff flags a hard-coded secret but not one read from the environment"
+      expr: '[review_diff([{"path": "src/config.py", "added": ["API_KEY = \"abc123\""]}, {"path": "tests/test_config.py", "added": ["pass"]}], ["src/", "tests/"])["problems"], review_diff([{"path": "src/config.py", "added": ["token = os.environ[\"TOKEN\"]"]}, {"path": "tests/test_config.py", "added": ["pass"]}], ["src/", "tests/"])["approved"], review_diff([{"path": "tests/test_auth.py", "added": ["assert token == \"abc\""]}], ["tests/"])["approved"]]'
+      expected: [["possible secret: src/config.py"], true, true]
+    - name: "review_diff reports every problem in rule order, including size"
+      expr: 'review_diff([{"path": "src/app.py", "added": ["a", "b", "c"], "removed": ["d", "e"]}, {"path": "infra/main.tf", "added": ["password = \"hunter2\""]}], ["src/"], max_lines=5)'
+      expected:
+        approved: false
+        problems: ["out of scope: infra/main.tf", "no tests changed", "possible secret: infra/main.tf", "diff too large: 6 lines (max 5)"]
+    - name: "build_brief lists goal, files, constraints and the check"
+      expr: 'build_brief("Fix the date parser", ["src/dates.py", "tests/test_dates.py"], ["Do not add dependencies"], "pytest -q")'
+      expected: "Goal: Fix the date parser\nFiles in scope:\n- src/dates.py\n- tests/test_dates.py\nConstraints:\n- Do not add dependencies\nDone when: `pytest -q` passes"
+    - name: "build_brief writes none for empty lists"
+      expr: 'build_brief("Rename a variable", [], [], "pytest")'
+      expected: "Goal: Rename a variable\nFiles in scope:\n- none\nConstraints:\n- none\nDone when: `pytest` passes"
+  hints:
+    - "Work through the functions in order: `in_scope` and `is_test_file` are small helpers that `review_diff` reuses. For `in_scope`, ask how a trailing slash lets you tell a directory entry from a file entry, and why `src2/` must not match `src/`."
+    - "`review_diff`: collect problems in a list, one rule at a time, in the order of the comments. `removed` may be missing, so read it with `.get`. Only added lines are checked for secrets, with a regular expression and `re.IGNORECASE`; a value read from `os.environ` has no quotes after the `=`."
+    - "`is_test_file`: look at the start of the whole path and at the last path segment (`path.split(\"/\")[-1]`). `build_brief`: build a list of lines, one per item, use `- none` for an empty list, and join them with a newline."
+    - "Nearly the answer: `in_scope` returns True when an entry ends with `/` and `path.startswith(entry)`, or when `path == entry`. For secrets, search each added line with `re.compile(r\"\\b(api[_-]?key|secret|password|token)\\b\\s*=\\s*['\\\"][^'\\\"]+['\\\"]\", re.IGNORECASE)`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Whichever assistant you use, you stay responsible for what lands in your repository. Good habits are cheap to write down:
+
+        - give the assistant a **clear, small task**, with the files it may touch and how "done" is checked;
+        - **review the diff** before accepting it: right files, tests included, no secrets, a size you can actually read.
+
+        You will turn those habits into two small functions. This lab is a **simulation**: no assistant runs and nothing is sent anywhere.
+    - title: "Background: the checklist"
+      body_md: |
+        | Rule | Why it exists |
+        |---|---|
+        | Stay in scope | An assistant that edits unrelated files makes the diff hard to review |
+        | Tests change with code | A change you cannot check is a guess |
+        | No hard-coded secrets | A key typed into a file can end up in version control |
+        | Small diffs | A person must be able to read every line |
+
+        Tools such as Claude Code have their own mechanisms for this: permission rules that the tool enforces, and a `CLAUDE.md` file with your conventions that the assistant reads only as context. Your own tests and CI remain the final check. The lesson covers that. The functions here simulate the checking habit, not those tools.
+    - title: "Approach, step by step"
+      body_md: |
+        Start with the two small helpers, because `review_diff` uses both.
+
+        1. **`in_scope`** has two kinds of entry: a directory (ends in `/`) and an exact file. Compare with the trailing slash kept, or `src2/` would sneak into `src/`.
+        2. **`is_test_file`** checks the folder and the file name.
+        3. **`review_diff`** adds problems in a fixed order, so the output is predictable. Only look at **added** lines for secrets, because a removed line is not new risk.
+        4. **`build_brief`** is plain string assembly. An empty list prints `- none`, so an empty section is never silently missing.

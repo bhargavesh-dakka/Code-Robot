@@ -1,0 +1,230 @@
+id: unit-testing-with-pytest-lab
+title: "Build a mini test runner"
+concept_id: unit-testing-with-pytest
+intro_md: |
+  The sandbox cannot import `pytest`, so this lab is a **small simulation** of three ideas that pytest provides: finding tests by name, running one and reporting passed or failed, and checking that code raises an exception.
+  Your mini runner is an honest toy: it is not pytest and does not rewrite assertions or run fixtures. The lesson shows the real thing, with fixtures, `parametrize`, `pytest.raises`, `tmp_path` and `monkeypatch`.
+  Your Python runs for real, in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    This is a **simulation of pytest's ideas**, built with plain Python. Implement **`collect_tests`**, **`run_test`**, the context manager **`raises`** and **`run_parametrized`**.
+    The helpers below them are provided: leave them as they are.
+    Press **Run** to try your code or **Check answer** to run the tests.
+  starter_code: |
+    # A mini "pytest": discovery, running, raises and parametrization. A simulation, not the real thing.
+
+    # Step 1. Discovery. `namespace` is a dict of names to objects (like a module's globals).
+    # Return the names that start with "test" and refer to a callable, in the dict's order.
+    def collect_tests(namespace):
+        # TODO
+        return []
+
+
+    # Step 2. Run one test function with no arguments.
+    # Return {"outcome": "passed", "message": ""} if it returns normally.
+    # If it raises AssertionError, return {"outcome": "failed", "message": str(error)}.
+    # If it raises any other exception, return {"outcome": "failed",
+    # "message": "<ExceptionName>: <text>"}, for example "ValueError: bad input".
+    def run_test(test_func):
+        # TODO
+        return {}
+
+
+    # Step 3. A tiny version of pytest.raises, used as `with raises(SomeError) as info:`.
+    #   - the block raises SomeError (or a subclass): swallow it and keep it in `self.value`
+    #   - the block raises nothing: raise AssertionError("DID NOT RAISE " + the expected type's name)
+    #   - the block raises something else: let that exception propagate
+    class raises:
+        def __init__(self, expected):
+            self.expected = expected
+            self.value = None
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            # TODO
+            return False
+
+
+    # Step 4. Parametrization. `cases` is a list of tuples of arguments.
+    # Run test_func(*case) for every case and return a list of [test id, outcome].
+    # The test id is "<function name>[<arguments joined by '-'>]", e.g. "check_add[1-2-3]".
+    def run_parametrized(test_func, cases):
+        # TODO
+        return []
+
+
+    # Provided: code under test and sample tests.
+    def add(a, b):
+        return a + b
+
+
+    def explode():
+        raise ValueError("bad input")
+
+
+    def check_add(a, b, expected):
+        assert add(a, b) == expected
+
+
+    def failing_with_message():
+        assert add(2, 2) == 5, "add is broken"
+
+
+    def expect_raises(expected, func):
+        with raises(expected):
+            func()
+
+
+    def caught_message(expected, func):
+        with raises(expected) as info:
+            func()
+        return str(info.value)
+
+
+    # Try it out:
+    print(run_test(lambda: check_add(2, 3, 5)))
+  solution_code: |
+    def collect_tests(namespace):
+        return [name for name, obj in namespace.items() if name.startswith("test") and callable(obj)]
+
+
+    def run_test(test_func):
+        try:
+            test_func()
+        except AssertionError as error:
+            return {"outcome": "failed", "message": str(error)}
+        except Exception as error:
+            return {"outcome": "failed", "message": f"{type(error).__name__}: {error}"}
+        return {"outcome": "passed", "message": ""}
+
+
+    class raises:
+        def __init__(self, expected):
+            self.expected = expected
+            self.value = None
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            if exc_type is None:
+                raise AssertionError("DID NOT RAISE " + self.expected.__name__)
+            if issubclass(exc_type, self.expected):
+                self.value = exc
+                return True
+            return False
+
+
+    def run_parametrized(test_func, cases):
+        results = []
+        for case in cases:
+            test_id = f"{test_func.__name__}[{'-'.join(str(value) for value in case)}]"
+            outcome = run_test(lambda case=case: test_func(*case))["outcome"]
+            results.append([test_id, outcome])
+        return results
+
+
+    def add(a, b):
+        return a + b
+
+
+    def explode():
+        raise ValueError("bad input")
+
+
+    def check_add(a, b, expected):
+        assert add(a, b) == expected
+
+
+    def failing_with_message():
+        assert add(2, 2) == 5, "add is broken"
+
+
+    def expect_raises(expected, func):
+        with raises(expected):
+            func()
+
+
+    def caught_message(expected, func):
+        with raises(expected) as info:
+            func()
+        return str(info.value)
+
+
+    print(run_test(lambda: check_add(2, 3, 5)))
+  tests:
+    - name: "collect_tests keeps callables whose name starts with test, in order"
+      expr: 'collect_tests({"test_b": add, "helper": add, "test_data": 42, "latest": add, "test_a": add})'
+      expected: ["test_b", "test_a"]
+    - name: "run_test reports a passing test"
+      expr: 'run_test(lambda: check_add(2, 3, 5))'
+      expected: {"outcome": "passed", "message": ""}
+    - name: "run_test reports a failed assertion with its message"
+      expr: 'run_test(failing_with_message)'
+      expected: {"outcome": "failed", "message": "add is broken"}
+    - name: "run_test reports any other exception as a failure"
+      expr: 'run_test(explode)'
+      expected: {"outcome": "failed", "message": "ValueError: bad input"}
+    - name: "raises exposes the caught exception as value"
+      expr: 'caught_message(ValueError, explode)'
+      expected: "bad input"
+    - name: "raises accepts a subclass of the expected exception"
+      expr: 'run_test(lambda: expect_raises(LookupError, lambda: {}["k"]))["outcome"]'
+      expected: "passed"
+    - name: "raises fails with a DID NOT RAISE message when nothing is raised"
+      expr: 'run_test(lambda: expect_raises(ValueError, lambda: 1))'
+      expected: {"outcome": "failed", "message": "DID NOT RAISE ValueError"}
+    - name: "raises lets an unexpected exception propagate"
+      expr: 'run_test(lambda: expect_raises(ValueError, lambda: {}["k"]))["message"]'
+      expected: "KeyError: 'k'"
+    - name: "run_parametrized runs each case and builds its id"
+      expr: 'run_parametrized(check_add, [(1, 2, 3), (2, 2, 5)])'
+      expected: [["check_add[1-2-3]", "passed"], ["check_add[2-2-5]", "failed"]]
+    - name: "run_parametrized returns an empty list when there are no cases"
+      expr: 'run_parametrized(check_add, [])'
+      expected: []
+    - name: "collect_tests returns an empty list for an empty namespace"
+      expr: 'collect_tests({})'
+      expected: []
+  hints:
+    - "For `collect_tests`: a list comprehension over `namespace.items()` works well. Each name has to pass two checks, one on the name's start and one on the object."
+    - "For `run_test`: wrap the call in `try`. The order of your `except` clauses matters, because `AssertionError` is also an `Exception`. Python has a built-in way to get an exception's class name from the exception object."
+    - "For `raises.__exit__`: Python passes `exc_type` as `None` when the block raised nothing. Returning `True` swallows the exception; returning `False` lets it continue. There is a built-in that tests whether one class is a subclass of another."
+    - "For `run_parametrized`: build the id as the function's `__name__`, then `[`, the arguments converted with `str` and joined by `-`, then `]`. Run `test_func(*case)` through `run_test` (a lambda such as `lambda case=case: test_func(*case)` works) and append `[id, outcome]`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        pytest does a lot, but its core ideas are small. In this lab you build toy versions of four of them so you see what pytest does for you:
+
+        1. **Discovery:** find test functions by their names.
+        2. **Running:** call a test and report passed or failed with a message.
+        3. **`pytest.raises`:** assert that code raises an exception.
+        4. **`parametrize`:** run one test body for many input rows, with an id for each.
+
+        This is a simulation built from plain Python. The real pytest also rewrites asserts to show values, supplies fixtures and much more.
+    - title: "Background: what a test is"
+      body_md: |
+        A pytest test is just a function whose name starts with `test` that uses a plain `assert`. If the assert is false, Python raises `AssertionError`, and that is what a runner reports as a failure.
+
+        ```python
+        def test_add():
+            assert add(2, 3) == 5
+        ```
+
+        By default pytest collects `test`-prefixed functions from files called `test_*.py` or `*_test.py`. Here a dict of names stands in for a file.
+
+        Because a test is a plain function, `parametrize` can be explained as a loop: call the same function with each row of arguments, and name each run after its arguments, such as `test_eval[3+5-8]`.
+    - title: "Approach: four small functions"
+      body_md: |
+        **`run_test`:** call the function inside `try`. A false `assert` gives `AssertionError`, whose text is the optional message after the comma. Any other exception is also a failure, so report its type name and text.
+
+        **`raises`:** a context manager runs `__enter__` when the `with` block starts and `__exit__` when it ends, receiving the exception details (all `None` if nothing was raised). Decide from them whether to swallow the exception (return `True`), raise your own `AssertionError`, or let it continue (return `False`).
+
+        **`run_parametrized`:** reuse `run_test` for every case.
+    - title: "Where the real tool differs"
+      body_md: |
+        Real pytest discovers files as well as functions, rewrites `assert` statements so that a failure shows the values involved, and injects fixtures by parameter name. Its `pytest.raises` can also check the message with `match=`. Treat this lab as a way to understand the mechanism, and use the real library in your projects.
+steps: []

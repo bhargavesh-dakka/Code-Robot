@@ -1,0 +1,227 @@
+id: mypy-lab
+title: "A toy type checker"
+concept_id: mypy
+intro_md: |
+  mypy reads your type hints and reports mismatches **without running your code**. In this lab you build a **tiny toy imitation** of that idea in plain Python, using the standard `ast` module.
+  This is a **simulation**: it is not mypy, it does not run mypy, and it understands only a handful of simple cases (literal values, simple annotations, four kinds of mistakes). Its messages are modelled on the wording mypy prints, but real mypy infers far more and reports far more.
+  The code runs in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    This is a **simulation** of what mypy reports, not the real tool. Implement **`infer`**, **`is_compatible`** and **`check`**. The helpers `is_typed` and `signatures` are already written for you.
+    Press **Run** to print output, or **Check answer** to run the tests.
+  starter_code: |
+    import ast
+
+
+    def is_typed(func):
+        # mypy treats a function with no hints at all as "dynamically typed" and does not check it.
+        args = func.args.posonlyargs + func.args.args + func.args.kwonlyargs
+        return func.returns is not None or any(arg.annotation is not None for arg in args)
+
+
+    def signatures(tree):
+        # {"greet": {"params": ["str"], "returns": "str", "typed": True}}; an unhinted param or return is None
+        table = {}
+        for stmt in tree.body:
+            if isinstance(stmt, ast.FunctionDef):
+                params = [ast.unparse(a.annotation) if a.annotation else None for a in stmt.args.args]
+                returns = ast.unparse(stmt.returns) if stmt.returns else None
+                table[stmt.name] = {"params": params, "returns": returns, "typed": is_typed(stmt)}
+        return table
+
+
+    # Step 1. Guess the type of ONE expression written as text.
+    # "42" -> "int", "'hi'" -> "str", "2.5" -> "float", "True" -> "bool", "None" -> "None"
+    # "[1, 2]" -> "list[int]" (all items the same type); anything else -> "Any" (the toy gives up)
+    def infer(expr):
+        # TODO
+        return "Any"
+
+
+    # Step 2. May a value of type `actual` be used where `expected` is declared?
+    # Same type: yes. "Any" on either side: yes. int is accepted where float is expected (not the reverse).
+    # expected may be a union like "int | None": it is fine if actual matches ANY member.
+    def is_compatible(actual, expected):
+        # TODO
+        return False
+
+
+    # Step 3. Return one line per mistake, ordered by line number, in the style
+    #   main.py:4: error: <message>  [<code>]
+    # 1. A call to a typed function with an argument of the wrong type:
+    #      Argument 1 to "greet" has incompatible type "int"; expected "str"   [arg-type]
+    # 2. A call with more arguments than parameters:
+    #      Too many arguments for "greet"                                      [call-arg]
+    # 3. `return <literal>` that does not match the return hint:
+    #      Incompatible return value type (got "int", expected "str")          [return-value]
+    # 4. `name: T = <literal>` that does not match T:
+    #      Incompatible types in assignment (expression has type "str", variable has type "int")   [assignment]
+    # Skip the body of untyped functions and calls to untyped functions.
+    def check(source):
+        tree = ast.parse(source)
+        table = signatures(tree)
+        # TODO
+        return []
+
+
+    print(infer("42"), is_compatible("int", "float"))
+  solution_code: |
+    import ast
+
+
+    def is_typed(func):
+        args = func.args.posonlyargs + func.args.args + func.args.kwonlyargs
+        return func.returns is not None or any(arg.annotation is not None for arg in args)
+
+
+    def signatures(tree):
+        table = {}
+        for stmt in tree.body:
+            if isinstance(stmt, ast.FunctionDef):
+                params = [ast.unparse(a.annotation) if a.annotation else None for a in stmt.args.args]
+                returns = ast.unparse(stmt.returns) if stmt.returns else None
+                table[stmt.name] = {"params": params, "returns": returns, "typed": is_typed(stmt)}
+        return table
+
+
+    def infer_node(node):
+        if isinstance(node, ast.Constant):
+            return "None" if node.value is None else type(node.value).__name__
+        if isinstance(node, ast.List) and node.elts:
+            kinds = {infer_node(item) for item in node.elts}
+            if len(kinds) == 1 and "Any" not in kinds:
+                return "list[" + kinds.pop() + "]"
+        return "Any"
+
+
+    def infer(expr):
+        return infer_node(ast.parse(expr, mode="eval").body)
+
+
+    def is_compatible(actual, expected):
+        if actual == "Any" or expected == "Any":
+            return True
+        for option in expected.split("|"):
+            option = option.strip()
+            if actual == option or (actual == "int" and option == "float"):
+                return True
+        return False
+
+
+    def check(source):
+        tree = ast.parse(source)
+        table = signatures(tree)
+        errors = []
+
+        def report(node, code, message):
+            line = "main.py:%d: error: %s  [%s]" % (node.lineno, message, code)
+            errors.append((node.lineno, line))
+
+        for stmt in tree.body:
+            is_function = isinstance(stmt, ast.FunctionDef)
+            if is_function and not table[stmt.name]["typed"]:
+                continue
+            for node in ast.walk(stmt):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                    info = table.get(node.func.id)
+                    if info is None or not info["typed"]:
+                        continue
+                    name = node.func.id
+                    if len(node.args) > len(info["params"]):
+                        report(node, "call-arg", 'Too many arguments for "%s"' % name)
+                        continue
+                    for index, arg in enumerate(node.args):
+                        expected = info["params"][index] or "Any"
+                        actual = infer(ast.unparse(arg))
+                        if not is_compatible(actual, expected):
+                            message = 'Argument %d to "%s" has incompatible type "%s"; expected "%s"' % (
+                                index + 1, name, actual, expected)
+                            report(node, "arg-type", message)
+                elif is_function and isinstance(node, ast.Return) and node.value is not None:
+                    expected = table[stmt.name]["returns"] or "Any"
+                    actual = infer(ast.unparse(node.value))
+                    if not is_compatible(actual, expected):
+                        message = 'Incompatible return value type (got "%s", expected "%s")' % (actual, expected)
+                        report(node, "return-value", message)
+                elif isinstance(node, ast.AnnAssign) and node.value is not None:
+                    expected = ast.unparse(node.annotation)
+                    actual = infer(ast.unparse(node.value))
+                    if not is_compatible(actual, expected):
+                        message = 'Incompatible types in assignment (expression has type "%s", variable has type "%s")' % (
+                            actual, expected)
+                        report(node, "assignment", message)
+        errors.sort(key=lambda item: item[0])
+        return [line for _, line in errors]
+
+
+    print(infer("42"), is_compatible("int", "float"))
+  tests:
+    - name: "infer names the type of simple literals"
+      expr: '[infer("42"), infer("''hi''"), infer("2.5"), infer("True"), infer("None")]'
+      expected: ["int", "str", "float", "bool", "None"]
+    - name: "infer builds list types and gives up with Any otherwise"
+      expr: '[infer("[1, 2]"), infer("[''a'']"), infer("x + 1")]'
+      expected: ["list[int]", "list[str]", "Any"]
+    - name: "is_compatible accepts the same type, rejects another, and accepts Any"
+      expr: '[is_compatible("int", "int"), is_compatible("str", "int"), is_compatible("Any", "int")]'
+      expected: [true, false, true]
+    - name: "is_compatible lets int stand in for float but not the reverse"
+      expr: '[is_compatible("int", "float"), is_compatible("float", "int")]'
+      expected: [true, false]
+    - name: "is_compatible accepts None for an optional type"
+      expr: '[is_compatible("None", "int | None"), is_compatible("str", "int | None"), is_compatible("int", "int | None")]'
+      expected: [true, false, true]
+    - name: "check reports a wrong argument type"
+      expr: 'check("def greet(name: str) -> str:\n    return name\n\ngreet(3)\n")'
+      expected:
+        - 'main.py:4: error: Argument 1 to "greet" has incompatible type "int"; expected "str"  [arg-type]'
+    - name: "check reports too many arguments"
+      expr: 'check("def greet(name: str) -> str:\n    return name\n\ngreet(\"a\", \"b\")\n")'
+      expected:
+        - 'main.py:4: error: Too many arguments for "greet"  [call-arg]'
+    - name: "check reports a bad return value and a bad assignment in line order"
+      expr: 'check("def label() -> str:\n    return 1\n\ncount: int = \"many\"\n")'
+      expected:
+        - 'main.py:2: error: Incompatible return value type (got "int", expected "str")  [return-value]'
+        - 'main.py:4: error: Incompatible types in assignment (expression has type "str", variable has type "int")  [assignment]'
+    - name: "check stays quiet for correct code, untyped functions, optionals and unknown names"
+      expr: '[check("def greet(name: str) -> str:\n    return name\n\ndef legacy(x):\n    return x\n\ngreet(\"ok\")\nlegacy(123)\n"), check("def f(x: int | None, y: float) -> None:\n    return None\n\nf(None, 1)\nf(some_name, 2.5)\n")]'
+      expected: [[], []]
+  hints:
+    - "For `infer`, parse with `ast.parse(expr, mode=\"eval\").body`. A literal is an `ast.Constant`: look at the Python type of `node.value`, but `None` needs special handling because its type name is `NoneType`. A `list` literal is an `ast.List` whose items are in `node.elts`."
+    - "For `is_compatible`, decide first what happens when either side is `\"Any\"`. Then handle a union such as `\"int | None\"`: break it into its members and accept when the actual type matches any one of them. Do not forget the special `int`-for-`float` rule."
+    - "For `check`, walk each top-level statement with `ast.walk`. Skip a function whose `table[name][\"typed\"]` is false. An `ast.Call` whose `func` is an `ast.Name` found in the table is a call to check; `ast.Return` and `ast.AnnAssign` are the other two nodes. `node.lineno` is the line number. Use `ast.unparse(node)` to turn a sub-tree back into text for `infer`."
+    - "Nearly the answer: in `is_compatible`, return `True` if either side is `\"Any\"`, then loop over `expected.split(\"|\")`, strip each member, and accept when `actual == option` or `actual == \"int\" and option == \"float\"`. In `check`, compare `len(node.args)` with `len(info[\"params\"])` first and report `call-arg` when there are too many; otherwise check each argument in order with `infer` and `is_compatible`. Collect `(lineno, text)` pairs, sort them by line number at the end, and return only the texts."
+  guide:
+    - title: "The goal"
+      body_md: |
+        mypy is a **static** type checker: it reads your source and your type hints and reports mistakes without running the program. This lab is a **simulation** of that idea, not the real tool. It is far smaller and far less clever than mypy.
+
+        You will build three pieces:
+
+        1. **`infer`** guesses the type of a literal such as `42` or `"hi"`.
+        2. **`is_compatible`** decides whether one type may be used where another is declared.
+        3. **`check`** walks a small program and reports mistakes in a mypy-like format.
+    - title: "Background: what a checker compares"
+      body_md: |
+        A checker holds two kinds of types and compares them:
+
+        - the **declared** type, from a hint such as `name: str`;
+        - the **inferred** type of the value you actually pass or return, such as `int` for `3`.
+
+        If the inferred type does not fit the declared one, it reports an error. Real mypy has a few special rules that the toy copies: `Any` is compatible with everything, `int` is accepted where `float` is expected, `X | None` accepts `None`, and a function with no hints at all is **not checked**.
+
+        The messages in this lab follow the pattern of mypy output, for example `Argument 1 to "greet" has incompatible type "int"; expected "str"  [arg-type]`. The text in square brackets is mypy's error code.
+    - title: "Approach: step by step"
+      body_md: |
+        1. **`infer`**: parse the text as an expression and look at the top node. A constant gives its Python type name (`None` becomes `"None"`). A list of same-typed constants gives `list[T]`. Anything else is `"Any"`: the toy gives up instead of guessing.
+        2. **`is_compatible`**: handle `Any` first, then loop over the members of the expected union.
+        3. **`check`**: `signatures` already built a table of every top-level function. Walk each statement and look for three node kinds: `ast.Call`, `ast.Return` and `ast.AnnAssign`. For each one, infer the actual type, compare it with the declared one, and record `(line, message)` when they do not fit. Sort by line at the end.
+
+        Keep the three checks small and separate. Each one is only a few lines.
+    - title: "What the toy leaves out"
+      body_md: |
+        Real mypy infers types for names, operators, method calls and much more, supports classes, generics and protocols, narrows types after checks like `if x is not None`, and reads hints from the libraries you import. This toy sees only literals and simple annotations, so a wrong call such as `greet(some_variable)` is silently accepted here because the variable's type is `"Any"`.
+
+steps: []

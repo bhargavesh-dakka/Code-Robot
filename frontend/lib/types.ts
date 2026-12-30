@@ -125,7 +125,7 @@ export interface GuideSection {
 }
 
 export interface Sandbox {
-  language: "javascript";
+  language: "javascript" | "python";
   task_md: string;
   starter_code: string;
   tests: { name: string; expr: string; expected: unknown }[];

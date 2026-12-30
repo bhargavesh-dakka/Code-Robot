@@ -1,0 +1,202 @@
+id: linux-and-the-terminal-lab
+title: "Mini terminal toolkit"
+concept_id: linux-and-the-terminal
+intro_md: |
+  You will build four tiny pieces of what a shell and its tools do: resolve a path, match a glob pattern, read a line of `ls -l` output, and run text through a pipeline of filters.
+  **This lab is a small Python simulation of the ideas.** It does not run a real shell or the real `grep`, `sort`, `uniq` or `head`; the real tools have many more options than the toy versions here.
+  First answer three quick warm-up questions on the left, then write real Python in the sandbox on the right. Your code runs in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    This is a **simulation** of terminal ideas in plain Python, not a real shell.
+    Implement **`normalize_path`**, **`glob_match`**, **`parse_ls_line`** and **`run_pipeline`**.
+    Press **Run** to try your code and see anything you `print`, or **Check answer** to run the tests.
+  starter_code: |
+    # A toy terminal toolkit.
+
+    # Step 1. Turn a path into a clean absolute path, like `cd` does.
+    # cwd is an absolute working directory such as "/home/ana".
+    # A path starting with "/" ignores cwd. Skip "" and "." pieces, and let ".." remove
+    # the last piece. You cannot climb above the root: ".." at "/" stays at "/".
+    # normalize_path("/home/ana", "docs/../notes.txt") -> "/home/ana/notes.txt"
+    def normalize_path(cwd, path):
+        # TODO
+        return ""
+
+    # Step 2. Match one file name against a pattern.
+    # "*" matches any run of characters (including none), "?" matches exactly one.
+    # Every other character matches itself. A name starting with "." only matches
+    # when the pattern starts with "." too, so "*" does not match ".env".
+    def glob_match(pattern, name):
+        # TODO
+        return False
+
+    # Step 3. Parse one line of `ls -l` style output.
+    # "-rw-r--r-- 1 ana staff 1024 Jun 10 12:27 notes.txt" ->
+    # {"kind": "file", "mode": "rw-r--r--", "owner": "ana", "group": "staff",
+    #  "size": 1024, "name": "notes.txt"}
+    # The first character is the type: "-" file, "d" directory, "l" symlink,
+    # anything else "other". The rest of the first field is the mode.
+    # The date takes three fields, and the name is everything after them
+    # (it may contain spaces).
+    def parse_ls_line(line):
+        # TODO
+        return {}
+
+    # Step 4. Run lines of text through filters, like a pipeline.
+    # Each stage is a list: ["grep", text] keeps lines containing text, ["sort"] sorts
+    # the lines, ["uniq"] drops a line equal to the line just before it, and
+    # ["head", n] keeps the first n lines.
+    def run_pipeline(lines, stages):
+        # TODO
+        return []
+
+    print(normalize_path("/home/ana", "../bob/./notes"))
+  solution_code: |
+    def normalize_path(cwd, path):
+        parts = [] if path.startswith("/") else [p for p in cwd.split("/") if p]
+        for piece in path.split("/"):
+            if piece in ("", "."):
+                continue
+            if piece == "..":
+                if parts:
+                    parts.pop()
+            else:
+                parts.append(piece)
+        return "/" + "/".join(parts)
+
+    def glob_match(pattern, name):
+        if name.startswith(".") and not pattern.startswith("."):
+            return False
+
+        def match(p, n):
+            if p == len(pattern):
+                return n == len(name)
+            if pattern[p] == "*":
+                return match(p + 1, n) or (n < len(name) and match(p, n + 1))
+            if n < len(name) and pattern[p] in ("?", name[n]):
+                return match(p + 1, n + 1)
+            return False
+
+        return match(0, 0)
+
+    KINDS = {"-": "file", "d": "directory", "l": "symlink"}
+
+    def parse_ls_line(line):
+        mode, _links, owner, group, size, _month, _day, _clock, name = line.split(None, 8)
+        return {
+            "kind": KINDS.get(mode[0], "other"),
+            "mode": mode[1:],
+            "owner": owner,
+            "group": group,
+            "size": int(size),
+            "name": name,
+        }
+
+    def run_pipeline(lines, stages):
+        for stage in stages:
+            command = stage[0]
+            if command == "grep":
+                lines = [line for line in lines if stage[1] in line]
+            elif command == "sort":
+                lines = sorted(lines)
+            elif command == "uniq":
+                lines = [line for i, line in enumerate(lines) if i == 0 or line != lines[i - 1]]
+            elif command == "head":
+                lines = lines[:stage[1]]
+            else:
+                raise ValueError("unknown command: " + command)
+        return lines
+  tests:
+    - name: "normalize_path follows . and .. from the working directory"
+      expr: '[normalize_path("/home/ana", "docs/../notes.txt"), normalize_path("/home/ana", "../bob/./notes")]'
+      expected: ["/home/ana/notes.txt", "/home/bob/notes"]
+    - name: "normalize_path ignores cwd for an absolute path and collapses slashes"
+      expr: 'normalize_path("/home/ana", "/etc//./hosts")'
+      expected: "/etc/hosts"
+    - name: "normalize_path cannot climb above the root"
+      expr: '[normalize_path("/a", "../../.."), normalize_path("/", "..")]'
+      expected: ["/", "/"]
+    - name: "glob_match handles * and ? wildcards"
+      expr: '[glob_match("*.py", "main.py"), glob_match("file?.txt", "file1.txt"), glob_match("file?.txt", "file10.txt"), glob_match("*", ""), glob_match("*.py", "main.pyc")]'
+      expected: [true, true, false, true, false]
+    - name: "glob_match needs a leading dot in the pattern for hidden files"
+      expr: '[glob_match("*", ".env"), glob_match(".*", ".env")]'
+      expected: [false, true]
+    - name: "parse_ls_line reads a regular file"
+      expr: 'parse_ls_line("-rw-r--r-- 1 ana staff 1024 Jun 10 12:27 notes.txt")'
+      expected: {"kind": "file", "mode": "rw-r--r--", "owner": "ana", "group": "staff", "size": 1024, "name": "notes.txt"}
+    - name: "parse_ls_line reads a directory whose name has a space"
+      expr: 'parse_ls_line("drwxr-xr-x 3 root wheel 4096 Jan 2 09:05 my docs")'
+      expected: {"kind": "directory", "mode": "rwxr-xr-x", "owner": "root", "group": "wheel", "size": 4096, "name": "my docs"}
+    - name: "run_pipeline filters, sorts and removes adjacent duplicates"
+      expr: 'run_pipeline(["ERROR disk full", "INFO started", "ERROR network down", "ERROR disk full"], [["grep", "ERROR"], ["sort"], ["uniq"], ["head", 5]])'
+      expected: ["ERROR disk full", "ERROR network down"]
+    - name: "run_pipeline uniq keeps non-adjacent repeats, head 0 and empty input give nothing"
+      expr: '[run_pipeline(["a", "b", "a"], [["uniq"]]), run_pipeline(["a", "a"], [["head", 0]]), run_pipeline([], [["sort"]])]'
+      expected: [["a", "b", "a"], [], []]
+  hints:
+    - "Take the functions one at a time; each is short. `normalize_path` is a stack problem: names get pushed, and `..` takes the last one back off."
+    - "For `normalize_path`: split on \"/\" and decide what the stack starts with (does an absolute path care about `cwd`?). Popping an empty stack must do nothing. For `glob_match`, deal with the leading-dot rule once up front, then compare pattern and name step by step."
+    - "In `glob_match`, a \"*\" has two options: match nothing (move on in the pattern) or swallow one more character of the name, so a small recursive helper works well. In `parse_ls_line`, the name is the only field that may contain spaces, so limit how many times you split."
+    - "`line.split(None, 8)` gives exactly nine fields. For `run_pipeline`, loop over the stages and replace `lines` each time: `grep` keeps lines containing the text, `uniq` keeps a line only if it differs from the one just before it, and `head` is the slice `lines[:n]`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A shell does a few small, precise jobs: it works out which file a path names, expands patterns, and wires tools together. In this lab you rebuild toy versions of four of those jobs so the rules stay in your head.
+
+        This is a **simulation in plain Python**. It never touches your files and does not run a real shell. Real tools have far more options (regular expressions in `grep`, locale-aware sorting, symbolic links and more).
+    - title: "Background: paths, patterns and pipes"
+      body_md: |
+        - A path starting with `/` is **absolute**; any other path starts from the working directory. `.` means "this directory" and `..` means "the parent". At the root, `..` stays at the root.
+        - The shell expands a pattern like `*.py` into the matching file names. `*` matches any string, `?` matches one character, and a leading `.` in a file name has to be matched by a leading `.` in the pattern.
+        - `a | b` sends the output of `a` into `b`. A command such as `uniq` only removes a line that is equal to the line **right before it**, which is why you normally `sort` first.
+        - `ls -l` prints one line per entry: type and mode, link count, owner, group, size, date and name.
+    - title: "Approach: build it in four steps"
+      body_md: |
+        1. **`normalize_path`**: think of a stack of directory names. Each normal piece pushes, `..` pops (if there is anything to pop), and `.` or an empty piece does nothing.
+        2. **`glob_match`**: handle the hidden-file rule first. Then compare pattern and name one character at a time; a `*` can match zero characters or swallow one more, so try both choices.
+        3. **`parse_ls_line`**: the line has nine whitespace-separated fields, but the last one (the name) may itself contain spaces, so split at most eight times.
+        4. **`run_pipeline`**: treat each stage as a function from a list of lines to a new list of lines, and feed the result of one into the next.
+    - title: "Check yourself"
+      body_md: |
+        Before pressing **Check answer**, predict by hand what `normalize_path("/", "..")` returns, whether `glob_match("*", ".env")` is true, and what `uniq` does to `["a", "b", "a"]`. Then run your code and compare.
+steps:
+  - id: order-a-pipeline
+    prompt: "Put the stages of a pipeline that finds each distinct error line in order."
+    question:
+      id: q-lab-linux-and-the-terminal-1
+      type: ordering
+      prompt: "Arrange the stages of `grep ERROR app.log | sort | uniq` from first to last."
+      items:
+        - "grep keeps only the lines containing ERROR"
+        - "sort puts equal lines next to each other"
+        - "uniq drops lines equal to the line just before them"
+    mock_output: |
+      > grep ERROR app.log      -> 3 lines
+      > | sort                  -> equal lines now adjacent
+      > | uniq                  -> 2 distinct lines
+      > (illustrative example, not a real shell run)
+  - id: parent-directory
+    prompt: "Finish the rule for the special directory entries."
+    question:
+      id: q-lab-linux-and-the-terminal-2
+      type: fill_blank
+      prompt: "In a path, `.` means the current directory and `..` means the ___ directory."
+      accepted: [parent, "parent directory", "the parent"]
+    mock_output: |
+      > cwd:  /home/ana
+      > path: ../bob
+      > goes up to /home, then into bob -> /home/bob
+      > (illustrative example)
+  - id: append-or-replace
+    prompt: "Pick the redirection that adds to a file instead of replacing it."
+    question:
+      id: q-lab-linux-and-the-terminal-3
+      type: fill_blank
+      prompt: "The operator that appends a command's output to the end of an existing file is written with two characters: ___"
+      accepted: [">>"]
+    mock_output: |
+      > echo one > log.txt    -> log.txt: one
+      > echo two >> log.txt   -> log.txt: one, two
+      > (illustrative example)

@@ -19,8 +19,8 @@ test("play-through: title, skip placement, map, tokenization by keyboard, persis
   // World map: 9 worlds, 7 locked, LLMs and RAG live.
   await expect(page).toHaveURL(/\/worlds$/);
   await expect(page.locator('[data-testid^="world-"]')).toHaveCount(9);
-  await expect(page.locator('[data-status="locked"]')).toHaveCount(7);
-  await expect(page.locator('[data-status="live"]')).toHaveCount(2);
+  await expect(page.locator('[data-status="locked"]')).toHaveCount(6);
+  await expect(page.locator('[data-status="live"]')).toHaveCount(3);
   await expect(page.getByTestId("hud-xp-value")).toBeVisible();
   const startXp = await hudNumber(page, "xp");
   expect(await hudHearts(page)).toBe(5);

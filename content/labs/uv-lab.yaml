@@ -1,0 +1,234 @@
+id: uv-lab
+title: "Mini resolver and lockfile"
+concept_id: uv
+intro_md: |
+  A package manager reads what your project asks for, chooses concrete versions, and writes them down so every machine gets the same ones. You will build a toy version of that loop: parse a requirement, test a version against a specifier, pick the best match, and write a lockfile-like structure.
+  **This lab is a small Python simulation of the idea. It is not the real uv**: it has no network, no package index and no real `pyproject.toml` parsing, and it only understands simple numeric versions such as `1.4.5`.
+  First answer three quick warm-up questions on the left, then write real Python in the sandbox on the right. Your code runs in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    This is a **simulation** of dependency resolution and locking in plain Python, not the real uv.
+    Implement **`parse_requirement`**, **`satisfies`**, **`resolve`** and **`make_lock`**.
+    Press **Run** to try your code and see anything you `print`, or **Check answer** to run the tests.
+  starter_code: |
+    # A toy resolver. Versions are dotted numbers like "1.4.5".
+
+    # Provided helpers (already done): turn a version into a tuple of ints and compare
+    # two versions numerically, padding with zeros so "1.0" equals "1.0.0".
+    # compare(a, b) returns -1, 0 or 1.
+    def parse_version(text):
+        return tuple(int(part) for part in text.split("."))
+
+    def compare(a, b):
+        left, right = parse_version(a), parse_version(b)
+        size = max(len(left), len(right))
+        left += (0,) * (size - len(left))
+        right += (0,) * (size - len(right))
+        return (left > right) - (left < right)
+
+    # Sample data used by the tests. Do not edit.
+    DEMO_PYPROJECT = {"project": {"name": "demo", "dependencies": ["tqdm >=4.66,<5", "httpx>=0.20"]}}
+    DEMO_INDEX = {
+        "httpx": ["0.19.0", "0.27.2", "1.0.0"],
+        "tqdm": ["4.66.2", "4.67.0", "5.0.0"],
+    }
+
+    # Step 1. Split a requirement string into [name, specifier].
+    # "tqdm >=4.66.2,<5" -> ["tqdm", ">=4.66.2,<5"]   (spaces inside the specifier removed)
+    # "httpx"            -> ["httpx", ""]
+    def parse_requirement(text):
+        # TODO
+        return ["", ""]
+
+    # Step 2. Does `version` satisfy `specifier`? A specifier is clauses separated by commas
+    # and ALL must match. Operators: == != >= <= > < and ~= (compatible release).
+    # "~=1.4.5" means ">=1.4.5" and the version must start with 1.4 (all but the last
+    # number of the clause). An empty specifier accepts everything.
+    def satisfies(version, specifier):
+        # TODO
+        return False
+
+    # Step 3. From a list of version strings, return the highest one that satisfies the
+    # specifier, or None when nothing does. Compare numerically ("1.10" is newer than "1.9").
+    def resolve(versions, specifier):
+        # TODO
+        return None
+
+    # Step 4. Build a lockfile-like dict:
+    #   {"package": [{"name": ..., "version": ...}, ...sorted by name], "unresolved": [...]}
+    # `pyproject` is {"project": {"dependencies": [requirement strings]}} and `index` maps
+    # a package name to its available versions. `previous` is an optional dict of
+    # name -> previously locked version. Keep the previous version when it still
+    # satisfies the specifier; otherwise resolve. A requirement nothing satisfies goes
+    # into "unresolved" (as its original text) instead of "package".
+    def make_lock(pyproject, index, previous=None):
+        # TODO
+        return {}
+
+    print(parse_requirement("httpx>=0.20"))
+  solution_code: |
+    def parse_version(text):
+        return tuple(int(part) for part in text.split("."))
+
+    def compare(a, b):
+        left, right = parse_version(a), parse_version(b)
+        size = max(len(left), len(right))
+        left += (0,) * (size - len(left))
+        right += (0,) * (size - len(right))
+        return (left > right) - (left < right)
+
+    DEMO_PYPROJECT = {"project": {"name": "demo", "dependencies": ["tqdm >=4.66,<5", "httpx>=0.20"]}}
+    DEMO_INDEX = {
+        "httpx": ["0.19.0", "0.27.2", "1.0.0"],
+        "tqdm": ["4.66.2", "4.67.0", "5.0.0"],
+    }
+
+    OPERATORS = ("~=", "==", "!=", ">=", "<=", ">", "<")
+
+    def parse_requirement(text):
+        for i, char in enumerate(text):
+            if char in "<>=!~":
+                return [text[:i].strip(), text[i:].replace(" ", "")]
+        return [text.strip(), ""]
+
+    def satisfies(version, specifier):
+        for clause in specifier.split(","):
+            clause = clause.strip()
+            if not clause:
+                continue
+            op = next(o for o in OPERATORS if clause.startswith(o))
+            target = clause[len(op):].strip()
+            order = compare(version, target)
+            if op == "~=":
+                prefix = parse_version(target)[:-1]
+                ok = order >= 0 and parse_version(version)[:len(prefix)] == prefix
+            elif op == "==":
+                ok = order == 0
+            elif op == "!=":
+                ok = order != 0
+            elif op == ">=":
+                ok = order >= 0
+            elif op == "<=":
+                ok = order <= 0
+            elif op == ">":
+                ok = order > 0
+            else:
+                ok = order < 0
+            if not ok:
+                return False
+        return True
+
+    def resolve(versions, specifier):
+        matching = [v for v in versions if satisfies(v, specifier)]
+        return max(matching, key=parse_version) if matching else None
+
+    def make_lock(pyproject, index, previous=None):
+        previous = previous or {}
+        packages, unresolved = [], []
+        for text in pyproject["project"]["dependencies"]:
+            name, specifier = parse_requirement(text)
+            kept = previous.get(name)
+            if kept is not None and satisfies(kept, specifier):
+                version = kept
+            else:
+                version = resolve(index.get(name, []), specifier)
+            if version is None:
+                unresolved.append(text)
+            else:
+                packages.append({"name": name, "version": version})
+        packages.sort(key=lambda item: item["name"])
+        return {"package": packages, "unresolved": unresolved}
+  tests:
+    - name: "parse_requirement splits the name from the specifier"
+      expr: '[parse_requirement("tqdm >=4.66.2,<5"), parse_requirement("httpx")]'
+      expected: [["tqdm", ">=4.66.2,<5"], ["httpx", ""]]
+    - name: "satisfies handles compatible release (~=)"
+      expr: '[satisfies("2.5", "~=2.2"), satisfies("3.0", "~=2.2"), satisfies("1.4.9", "~=1.4.5"), satisfies("1.5.0", "~=1.4.5")]'
+      expected: [true, false, true, false]
+    - name: "satisfies compares numerically, pads zeros and accepts an empty specifier"
+      expr: '[satisfies("1.0.0", "==1.0"), satisfies("1.10", ">=1.9"), satisfies("2.0", ">=1.0,<2"), satisfies("1.5", "")]'
+      expected: [true, true, false, true]
+    - name: "satisfies handles != and the boundary of <= and <"
+      expr: '[satisfies("1.2", "!=1.3"), satisfies("1.3", "!=1.3"), satisfies("1.3", "<=1.3"), satisfies("1.3", "<1.3")]'
+      expected: [true, false, true, false]
+    - name: "resolve picks the highest version numerically"
+      expr: 'resolve(["1.2", "1.10", "1.9"], ">=1.0")'
+      expected: "1.10"
+    - name: "resolve respects an upper bound and returns None when nothing fits"
+      expr: '[resolve(["0.19.0", "0.27.2", "1.0.0"], ">=0.20,<1"), resolve(["0.1"], ">9999"), resolve([], "")]'
+      expected: ["0.27.2", null, null]
+    - name: "make_lock locks the highest allowed version of each dependency, sorted by name"
+      expr: 'make_lock(DEMO_PYPROJECT, DEMO_INDEX)'
+      expected: {"package": [{"name": "httpx", "version": "1.0.0"}, {"name": "tqdm", "version": "4.67.0"}], "unresolved": []}
+    - name: "make_lock keeps a previous version only while it still satisfies the specifier"
+      expr: 'make_lock(DEMO_PYPROJECT, DEMO_INDEX, {"httpx": "0.27.2", "tqdm": "3.0.0"})'
+      expected: {"package": [{"name": "httpx", "version": "0.27.2"}, {"name": "tqdm", "version": "4.67.0"}], "unresolved": []}
+    - name: "make_lock reports requirements nothing can satisfy"
+      expr: 'make_lock({"project": {"name": "x", "dependencies": ["httpx>9999", "missingpkg"]}}, DEMO_INDEX)'
+      expected: {"package": [], "unresolved": ["httpx>9999", "missingpkg"]}
+  hints:
+    - "Build bottom-up. `parse_requirement` only has to find where the package name ends: at the first operator character (one of `<`, `>`, `=`, `!`, `~`). If there is none, the specifier is empty."
+    - "`satisfies`: split the specifier on commas, work out each clause's operator (check the two-character operators before `>` and `<`), compare numerically with the provided `compare`, and stop at the first clause that fails. `~=` needs one extra check beyond `>=`, described in the starter comment."
+    - "`resolve` is \"filter with `satisfies`, then take the highest version numerically\". `make_lock` loops over the dependency strings: reuse the previous version when it still satisfies the specifier, otherwise resolve; collect failures in `unresolved`; sort the packages by name."
+    - "Nearly the answer: for `~=`, `prefix = parse_version(target)[:-1]` and require `compare(version, target) >= 0` and `parse_version(version)[:len(prefix)] == prefix`. `resolve` returns `max(matching, key=parse_version)` when `matching` is not empty. In `make_lock`, `previous.get(name)` is the old version and `index.get(name, [])` the candidates."
+  guide:
+    - title: "The goal"
+      body_md: |
+        `pyproject.toml` says what is **acceptable** (for example `httpx>=0.20`). A lockfile records what was **chosen** (for example `httpx 1.0.0`). A tool in the middle, the resolver, turns the first into the second.
+
+        You will write a tiny resolver and lock writer. **It is a simulation in plain Python, not the real uv.** The real tool also handles package indexes, dependencies of dependencies, pre-releases, platforms and much more.
+    - title: "Background: specifiers and locking"
+      body_md: |
+        - A **version specifier** is a list of clauses separated by commas, such as `>=4.66,<5`. The comma means **and**: a version must satisfy every clause.
+        - The operators are `==`, `!=`, `>=`, `<=`, `>`, `<` and `~=`. The compatible-release operator is shorthand: `~=1.4.5` means `>=1.4.5` and `==1.4.*`.
+        - Versions compare **number by number**, not as text, so `1.10` is newer than `1.9`. A missing trailing zero is padded, so `1.0` equals `1.0.0`.
+        - When several versions match, the latest is preferred.
+        - When a lockfile already exists, uv keeps the locked version of a package unless your constraints exclude it. New releases alone do not change the lock.
+    - title: "Approach: build it bottom-up"
+      body_md: |
+        1. **`parse_requirement`** only needs to find where the name ends and the operator begins.
+        2. **`satisfies`** loops over clauses. For each one, work out the operator and the target version, call the given `compare`, and decide if the clause holds. The `~=` clause needs the extra prefix check.
+        3. **`resolve`** reuses `satisfies` to filter the candidates and picks the maximum by numeric version.
+        4. **`make_lock`** loops over the dependency strings, prefers a previously locked version if it still fits, and collects anything unsatisfiable in `unresolved`. (The real uv stops with an error in that case; the toy just reports it.)
+    - title: "Check yourself"
+      body_md: |
+        Predict first: which of `1.4.9` and `1.5.0` satisfy `~=1.4.5`? Is `1.10` before or after `1.9`? If the lock says `httpx 0.27.2` and your constraint is still `>=0.20`, does a new `1.0.0` release change it? Then use **Run** and `print` to confirm.
+steps:
+  - id: lock-vs-project
+    prompt: "Name the file that records the exact resolved versions."
+    question:
+      id: q-lab-uv-1
+      type: fill_blank
+      prompt: "In a uv project, the file named ___ records the exact versions that were resolved."
+      accepted: ["uv.lock", "the lockfile", "lockfile", "lock file", "the lock file"]
+    mock_output: |
+      > pyproject.toml: httpx>=0.20          (what is acceptable)
+      > uv.lock:        httpx 1.0.0          (what was chosen)
+      > (illustrative example)
+  - id: specifier-comma
+    prompt: "Complete the rule for commas in a specifier."
+    question:
+      id: q-lab-uv-2
+      type: fill_blank
+      prompt: "In the specifier `>=4.66,<5`, the comma acts like a logical ___, so a version must satisfy both clauses."
+      accepted: [and]
+    mock_output: |
+      > 4.67.0  >=4.66 yes, <5 yes -> allowed
+      > 5.0.0   >=4.66 yes, <5 no  -> rejected
+      > (illustrative example)
+  - id: order-the-workflow
+    prompt: "Put the daily uv workflow in order."
+    question:
+      id: q-lab-uv-3
+      type: ordering
+      prompt: "Arrange what happens when you add a dependency and run your code."
+      items:
+        - "You run uv add to put a requirement in pyproject.toml"
+        - "uv resolves the requirements into uv.lock"
+        - "uv installs the locked packages into the .venv environment"
+        - "uv run starts your command inside that environment"
+    mock_output: |
+      > $ uv add httpx
+      > $ uv run python app.py
+      > (illustrative example, not a real uv session)

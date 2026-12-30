@@ -1,0 +1,216 @@
+id: logging-lab
+title: "Capture and check log output"
+concept_id: logging
+intro_md: |
+  You will configure a real standard-library `logging` logger that writes to **memory** instead of the console, log an error with its traceback, and summarise captured log records as plain data.
+  The sandbox has no files or network, so an in-memory handler is exactly how you would check logging in a test.
+  This lab uses the real `logging` module, running in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    Implement **`build_logger`**, **`divide_logged`**, **`summarize`** and **`messages_at_or_above`**.
+    The helpers `ListHandler`, `run_with_stream` and `run_with_records` are provided: leave them as they are.
+    Press **Run** to try your code and see `print()` output, or **Check answer** to run the tests.
+  starter_code: |
+    import io
+    import logging
+
+
+    class ListHandler(logging.Handler):
+        """Provided: keeps every LogRecord in a list instead of writing it anywhere."""
+
+        def __init__(self):
+            super().__init__()
+            self.records = []
+
+        def emit(self, record):
+            self.records.append(record)
+
+
+    # Step 1. Return a fresh logger called `name`, with these settings:
+    #   - threshold `level` (a string such as "INFO")
+    #   - propagate set to False, so records stay out of the root logger
+    #   - no old handlers left over from an earlier call with the same name
+    #   - one StreamHandler writing to `stream`, formatted as "%(levelname)s:%(name)s:%(message)s"
+    def build_logger(name, level, stream):
+        # TODO
+        return logging.getLogger(name)
+
+
+    # Step 2. Divide a by b and return the result.
+    #   - log "dividing %s by %s" at DEBUG level before dividing (pass a and b as arguments)
+    #   - on ZeroDivisionError, call logger.exception("cannot divide %s by %s", a, b) and return None
+    def divide_logged(logger, a, b):
+        # TODO
+        return None
+
+
+    # Step 3. Given a list of LogRecords, return a dict that counts records per level name,
+    # for example {"INFO": 2, "ERROR": 1}.
+    def summarize(records):
+        # TODO
+        return {}
+
+
+    # Step 4. Return the messages (with their % arguments merged in) of records whose severity
+    # is at least `level_name` (for example "WARNING"), in their original order.
+    def messages_at_or_above(records, level_name):
+        # TODO
+        return []
+
+
+    # Provided helpers used by the tests.
+    def run_with_stream(name, level, action):
+        stream = io.StringIO()
+        action(build_logger(name, level, stream))
+        return stream.getvalue()
+
+
+    def run_with_records(name, action):
+        logger = logging.getLogger(name)
+        logger.setLevel(logging.DEBUG)
+        logger.propagate = False
+        logger.handlers.clear()
+        handler = ListHandler()
+        logger.addHandler(handler)
+        action(logger)
+        logger.removeHandler(handler)
+        return handler.records
+
+
+    # Try it out:
+    print(run_with_stream("lab.logging.demo", "INFO", lambda lg: lg.info("hello %s", "world")))
+  solution_code: |
+    import io
+    import logging
+
+
+    class ListHandler(logging.Handler):
+        """Provided: keeps every LogRecord in a list instead of writing it anywhere."""
+
+        def __init__(self):
+            super().__init__()
+            self.records = []
+
+        def emit(self, record):
+            self.records.append(record)
+
+
+    def build_logger(name, level, stream):
+        logger = logging.getLogger(name)
+        logger.setLevel(level)
+        logger.propagate = False
+        logger.handlers.clear()
+        handler = logging.StreamHandler(stream)
+        handler.setFormatter(logging.Formatter("%(levelname)s:%(name)s:%(message)s"))
+        logger.addHandler(handler)
+        return logger
+
+
+    def divide_logged(logger, a, b):
+        logger.debug("dividing %s by %s", a, b)
+        try:
+            return a / b
+        except ZeroDivisionError:
+            logger.exception("cannot divide %s by %s", a, b)
+            return None
+
+
+    def summarize(records):
+        counts = {}
+        for record in records:
+            counts[record.levelname] = counts.get(record.levelname, 0) + 1
+        return counts
+
+
+    def messages_at_or_above(records, level_name):
+        threshold = getattr(logging, level_name.upper())
+        return [record.getMessage() for record in records if record.levelno >= threshold]
+
+
+    def run_with_stream(name, level, action):
+        stream = io.StringIO()
+        action(build_logger(name, level, stream))
+        return stream.getvalue()
+
+
+    def run_with_records(name, action):
+        logger = logging.getLogger(name)
+        logger.setLevel(logging.DEBUG)
+        logger.propagate = False
+        logger.handlers.clear()
+        handler = ListHandler()
+        logger.addHandler(handler)
+        action(logger)
+        logger.removeHandler(handler)
+        return handler.records
+
+
+    print(run_with_stream("lab.logging.demo", "INFO", lambda lg: lg.info("hello %s", "world")))
+  tests:
+    - name: "an INFO threshold drops DEBUG and keeps INFO"
+      expr: 'run_with_stream("lab.logging.level", "INFO", lambda lg: (lg.debug("hidden"), lg.info("shown")))'
+      expected: "INFO:lab.logging.level:shown\n"
+    - name: "a WARNING threshold drops INFO and merges % arguments"
+      expr: 'run_with_stream("lab.logging.args", "WARNING", lambda lg: (lg.info("skip"), lg.warning("user %s has %d items", "ann", 3)))'
+      expected: "WARNING:lab.logging.args:user ann has 3 items\n"
+    - name: "building the same logger twice does not duplicate output"
+      expr: '(lambda s: (build_logger("lab.logging.dup", "INFO", s), build_logger("lab.logging.dup", "INFO", s).info("once"), s.getvalue())[2])(io.StringIO())'
+      expected: "INFO:lab.logging.dup:once\n"
+    - name: "the built logger does not propagate to the root logger"
+      expr: 'build_logger("lab.logging.prop", "INFO", io.StringIO()).propagate'
+      expected: false
+    - name: "divide_logged returns the quotient and logs a DEBUG line"
+      expr: '(lambda s: [divide_logged(build_logger("lab.logging.ok", "DEBUG", s), 5, 2), s.getvalue()])(io.StringIO())'
+      expected: [2.5, "DEBUG:lab.logging.ok:dividing 5 by 2\n"]
+    - name: "divide_logged logs the error with a traceback and returns None"
+      expr: '(lambda s: [divide_logged(build_logger("lab.logging.exc", "INFO", s), 1, 0), s.getvalue().splitlines()[0], "Traceback (most recent call last)" in s.getvalue()])(io.StringIO())'
+      expected: [null, "ERROR:lab.logging.exc:cannot divide 1 by 0", true]
+    - name: "summarize counts records per level name"
+      expr: 'summarize(run_with_records("lab.logging.sum", lambda lg: (lg.info("a"), lg.info("b"), lg.error("c"))))'
+      expected: {"INFO": 2, "ERROR": 1}
+    - name: "summarize and messages_at_or_above give empty results when nothing qualifies"
+      expr: '[summarize([]), messages_at_or_above(run_with_records("lab.logging.none", lambda lg: (lg.debug("d"), lg.info("i"))), "ERROR")]'
+      expected: [{}, []]
+    - name: "messages_at_or_above keeps WARNING and higher with arguments merged"
+      expr: 'messages_at_or_above(run_with_records("lab.logging.min", lambda lg: (lg.debug("d %s", 1), lg.warning("w %s", 2), lg.error("e"))), "WARNING")'
+      expected: ["w 2", "e"]
+  hints:
+    - "For `build_logger`: loggers live in a global registry, so a second call with the same name returns the same object. Think about what is left on it from the first call. `setLevel` accepts a level name as a string."
+    - "A `StreamHandler` takes the stream to write to. A formatter is attached to the handler (not the logger), and the handler is then added to the logger."
+    - "For `divide_logged`: put the division in a `try` block. In the `except ZeroDivisionError` block, the logger method that records an ERROR together with the traceback is the one to use, and the function must return `None` there. For the helpers, a `LogRecord` has `levelname`, `levelno` and `getMessage()`; a string level name can be turned into a number with `getattr(logging, name)`."
+    - "Near-solution: `logger.setLevel(level)`, `logger.propagate = False`, `logger.handlers.clear()`, then `handler = logging.StreamHandler(stream)`, `handler.setFormatter(logging.Formatter(...))`, `logger.addHandler(handler)`. Use `logger.exception(...)` in the except block. `summarize`: `counts[record.levelname] = counts.get(record.levelname, 0) + 1`. `messages_at_or_above`: keep `record.getMessage()` where `record.levelno >= getattr(logging, level_name.upper())`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Real programs rarely print their diagnostics. They send them through `logging`, and tests check what was logged without touching the console or a file.
+        You will build the pieces of that idea with the real standard-library module:
+
+        1. **`build_logger`** configures a logger with a level, a handler and a formatter.
+        2. **`divide_logged`** logs normal detail at `DEBUG` and an error with its traceback.
+        3. **`summarize`** and **`messages_at_or_above`** turn captured `LogRecord` objects into plain data you can compare.
+    - title: "Background: logger, handler, formatter"
+      body_md: |
+        A **logger** receives your calls (`logger.info(...)`) and drops events below its level. A **handler** sends each remaining record to a destination. A **formatter** lays out the text.
+
+        ```text
+        logger.warning("disk %s", "low")
+           -> logger level check (WARNING >= threshold?)
+           -> handler(s): level check, then formatter
+           -> text written to the handler's stream
+        ```
+
+        Levels, lowest to highest: `DEBUG` (10), `INFO` (20), `WARNING` (30), `ERROR` (40), `CRITICAL` (50). Message text is a format string and extra arguments are merged in: `logger.info("charged %s", 50)` gives `charged 50`.
+
+        By default a record also **propagates** to the handlers of ancestor loggers such as the root logger. Here you switch that off so tests stay isolated.
+    - title: "Approach: build, log, then read the records"
+      body_md: |
+        **Step 1.** `logging.getLogger(name)` returns the *same* object each time for one name, so a second call to `build_logger` sees handlers left by the first. Clear them, then add exactly one `StreamHandler`.
+
+        **Step 2.** `logger.exception(...)` is for use inside an `except` block. It logs at `ERROR` level and appends the traceback of the exception being handled. The `debug` call can go before the `try`.
+
+        **Steps 3 and 4.** A `LogRecord` has `levelname` (like `"INFO"`), `levelno` (like `20`) and `getMessage()` (the final text). Use those instead of formatting anything yourself.
+    - title: "Why the tests use unique logger names"
+      body_md: |
+        Loggers live in a global registry, so a name used by one test is still there for the next. The tests use a different name each time and `build_logger` resets handlers, so nothing leaks between checks. Use the same habit in real tests, or use pytest's `caplog` fixture.
+steps: []

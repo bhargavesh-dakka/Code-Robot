@@ -1,0 +1,186 @@
+id: ruff-lab
+title: "A toy linter"
+concept_id: ruff
+intro_md: |
+  Ruff reads your Python source and reports problems such as unused imports and overly long lines, without running your code. In this lab you build a **tiny toy imitation** of two of its rules, using the standard `ast` module and plain string logic.
+  This is a **simulation**: it is not Ruff, it does not run Ruff, and it covers only two rules and a few edge cases. The output format is modelled on what Ruff prints, but Ruff itself does much more.
+  The code runs in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    This is a **simulation** of what Ruff reports, not the real tool. Implement **`unused_imports`**, **`long_lines`** and **`lint`**.
+    Press **Run** to print output, or **Check answer** to run the tests.
+  starter_code: |
+    import ast
+    import re
+
+    # Matches "# noqa" and "# noqa: F401, E501" (case-insensitive).
+    NOQA = re.compile(r"#\s*noqa(?::\s*(?P<codes>[A-Za-z0-9,\s]+))?", re.IGNORECASE)
+
+
+    # Rule F401. Return [[line, column, name], ...] for every imported name that is never used,
+    # sorted by position. Columns start at 1 and point at the imported name.
+    #   "import os"                     -> [[1, 8, "os"]]
+    #   "import os.path"  (os unused)   -> [[1, 8, "os.path"]]   (it binds the name "os")
+    #   "from a import b as c"          -> name reported: "c"
+    # A name counts as used when an ast.Name node with that id appears anywhere (os.name uses "os").
+    def unused_imports(source):
+        tree = ast.parse(source)
+        # TODO
+        return []
+
+
+    # Rule E501. Return [[line, column, length], ...] for lines longer than `limit`.
+    # The column is limit + 1. Lines made of a single "word" (no spaces inside) are ignored.
+    def long_lines(source, limit=88):
+        # TODO
+        return []
+
+
+    # True when the line ends with a comment that silences `code`:
+    # a bare "# noqa" silences everything, "# noqa: F401" only the listed codes.
+    def suppressed(line, code):
+        # TODO
+        return False
+
+
+    # Combine both rules into strings like
+    #   "1:8: F401 [*] `os` imported but unused"
+    #   "2:13: E501 Line too long (16 > 12)"
+    # sorted by line, then column, skipping suppressed ones.
+    def lint(source, limit=88):
+        # TODO
+        return []
+
+
+    print(lint("import os\n"))
+  solution_code: |
+    import ast
+    import re
+
+    NOQA = re.compile(r"#\s*noqa(?::\s*(?P<codes>[A-Za-z0-9,\s]+))?", re.IGNORECASE)
+
+
+    def unused_imports(source):
+        tree = ast.parse(source)
+        used = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+        found = []
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.Import, ast.ImportFrom)):
+                continue
+            for alias in node.names:
+                if alias.name == "*":
+                    continue
+                if isinstance(node, ast.Import):
+                    bound = alias.asname or alias.name.split(".")[0]
+                    label = alias.asname or alias.name
+                else:
+                    bound = alias.asname or alias.name
+                    label = bound
+                if bound not in used:
+                    found.append([alias.lineno, alias.col_offset + 1, label])
+        return sorted(found)
+
+
+    def long_lines(source, limit=88):
+        found = []
+        for number, line in enumerate(source.splitlines(), start=1):
+            if len(line) > limit and len(line.split()) > 1:
+                found.append([number, limit + 1, len(line)])
+        return found
+
+
+    def suppressed(line, code):
+        match = NOQA.search(line)
+        if match is None:
+            return False
+        codes = match.group("codes")
+        if codes is None:
+            return True
+        return code in re.split(r"[,\s]+", codes.strip().upper())
+
+
+    def lint(source, limit=88):
+        lines = source.splitlines()
+        found = []
+        for line, col, name in unused_imports(source):
+            found.append((line, col, "F401", "[*] `%s` imported but unused" % name))
+        for line, col, length in long_lines(source, limit):
+            found.append((line, col, "E501", "Line too long (%d > %d)" % (length, limit)))
+        result = []
+        for line, col, code, message in sorted(found):
+            if not suppressed(lines[line - 1], code):
+                result.append("%d:%d: %s %s" % (line, col, code, message))
+        return result
+
+
+    print(lint("import os\n"))
+  tests:
+    - name: "unused_imports reports an import that is never used"
+      expr: 'unused_imports("import os\nimport sys\nprint(sys.argv)\n")'
+      expected: [[1, 8, "os"]]
+    - name: "unused_imports counts attribute access as a use"
+      expr: 'unused_imports("import os\nprint(os.name)\n")'
+      expected: []
+    - name: "unused_imports reports the alias for from-imports with as"
+      expr: 'unused_imports("from typing import Iterable as It, List\nx: List[int] = []\n")'
+      expected: [[1, 20, "It"]]
+    - name: "unused_imports treats import a.b as binding a"
+      expr: '[unused_imports("import os.path\nprint(os.getcwd())\n"), unused_imports("import os.path\n")]'
+      expected: [[], [[1, 8, "os.path"]]]
+    - name: "long_lines reports the line number, column and length"
+      expr: 'long_lines("a = 1\nx = ''" + "a" * 20 + "''\n", 10)'
+      expected: [[2, 11, 26]]
+    - name: "long_lines allows exactly the limit and ignores single-word lines"
+      expr: '[long_lines("abcdefghij\nabc def gh\nabc def ghi\n", 10), long_lines("https://example.com/a/very/long/url/without/spaces\n", 10)]'
+      expected: [[[3, 11, 11]], []]
+    - name: "lint formats both rules like Ruff output"
+      expr: 'lint("import os\nx = \"" + "a" * 10 + "\"\n", 12)'
+      expected:
+        - '1:8: F401 [*] `os` imported but unused'
+        - '2:13: E501 Line too long (16 > 12)'
+    - name: "lint sorts by line and then by column"
+      expr: 'lint("import os, sys  # padding\n", 20)'
+      expected:
+        - '1:8: F401 [*] `os` imported but unused'
+        - '1:12: F401 [*] `sys` imported but unused'
+        - '1:21: E501 Line too long (25 > 20)'
+    - name: "lint honours noqa comments only for the listed codes"
+      expr: 'lint("import os  # noqa: F401\nimport sys  # noqa\nimport re  # noqa: E501\n")'
+      expected:
+        - '3:8: F401 [*] `re` imported but unused'
+  hints:
+    - "`unused_imports` needs two things: the set of every name that is used, and the names that the import statements bind. Which `ast` node classes represent a use of a name and an import? Each entry in an import's `node.names` is an alias with `.name`, `.asname`, `.lineno` and `.col_offset` (which starts at 0)."
+    - "Work out which name an import binds: an `as` name always wins. Otherwise a from-import binds the imported name, while `import a.b` binds only the part before the first dot. Report an import when its bound name is not among the used names (a plain `import a.b` is shown in full)."
+    - "For `long_lines`, loop over `source.splitlines()` with line numbers that start at 1, and think about how `str.split()` can tell you whether a line is one unbroken word. For `suppressed`, `NOQA.search(line)` gives no match, a bare noqa (the `codes` group is `None`), or a list of codes to compare against."
+    - "Nearly the answer: `used = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}`; the bound name is `alias.asname or alias.name.split(\".\")[0]` for `import`, and `alias.asname or alias.name` for `from ... import`; report `[alias.lineno, alias.col_offset + 1, label]`. Flag a long line when `len(line) > limit and len(line.split()) > 1`, with column `limit + 1`. In `suppressed`, split the codes on commas and whitespace, uppercase them, and test `code in ...`. In `lint`, build `(line, col, code, message)` tuples for both rules, sort them, and skip those where `suppressed(lines[line - 1], code)` is true."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A linter reads source code and points out likely problems **without running it**. Ruff is a real, much larger linter for Python. This lab is a **simulation** of the idea: you will write two of the simplest rules yourself and print results in a Ruff-like format.
+
+        1. **`unused_imports`** (modelled on rule `F401`) finds imports that nothing uses.
+        2. **`long_lines`** (modelled on rule `E501`) finds lines longer than a limit.
+        3. **`lint`** combines them, sorts the findings and honours `# noqa` comments.
+    - title: "Background: what a linter does"
+      body_md: |
+        Python's `ast` module turns source text into a tree of nodes, one per construct: an `Import`, a `Name`, a `Call` and so on. A rule is just a question you ask about that tree (or about the raw lines): *is there an imported name that never shows up as a `Name` node?*
+
+        Every finding has a **location** (line and column, both counting from 1 in the output), a **rule code** such as `F401` and a **message**. Real Ruff prints findings like this:
+
+        ```text
+        src/numbers/calculate.py:3:8: F401 [*] `os` imported but unused
+        ```
+
+        The `[*]` marks a problem Ruff can fix automatically with `--fix`. A `# noqa: F401` comment at the end of a line tells Ruff to skip that rule on that line.
+    - title: "Approach: step by step"
+      body_md: |
+        1. **Unused imports.** Collect every `ast.Name` id into a set. Then look at each import alias, work out the name it binds (`import os.path` binds `os`; `from a import b as c` binds `c`) and report it when that name is not in the set.
+        2. **Long lines.** Loop over the lines with their numbers. Report a line when its length is over the limit, unless it is a single unbroken word such as a long URL. The real rule ignores those too.
+        3. **`suppressed`.** Use the given regular expression to find a trailing `# noqa`. With no code list it silences everything; with a list it silences only those codes.
+        4. **`lint`.** Gather the findings from both rules as tuples, sort them (Python sorts tuples by their first item, then the next), drop the suppressed ones, and format each as `line:col: CODE message`.
+    - title: "What the toy leaves out"
+      body_md: |
+        Real Ruff has a large library of rules, configuration files, automatic fixes, and many special cases (for example, imports that are deliberately re-exported). Its messages and exact behaviour can differ from this toy: the toy prints only the bound name for aliased and from-imports, so check real Ruff output for the exact wording. Names used only inside string annotations are not seen by this toy. The real E501 rule also ignores lines that end with a URL or a pragma comment such as `# noqa`, while the toy skips only single-word lines.
+
+steps: []

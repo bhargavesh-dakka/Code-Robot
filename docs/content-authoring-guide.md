@@ -124,6 +124,52 @@ real_mode:                        # optional; only for prompt-based labs
 
 Question ids in lab warm-up steps are globally unique too (convention `q-lab-<lab-id-without--lab>-<n>`). Mark illustrative numbers as illustrative inside `mock_output`.
 
+## Python sandbox labs
+
+Labs for the Python world (`content/concepts/python-foundations/`) set `language: python` under `sandbox:`. Everything above
+applies, with these differences. Learner code runs in the browser inside Pyodide (CPython compiled to WebAssembly), still
+with no network, no DOM and no server execution.
+
+- `expr` is a **Python expression** evaluated after the learner's code ran, in the same namespace. It may use `await`
+  (for example `await fetch_all(["a", "b"])`), so async labs need no `asyncio.run`. `expected` is a JSON value.
+- The expression's value must be JSON-like: numbers, strings, booleans, `None`, lists, tuples (compared as lists), dicts
+  with string keys. Return plain data, not custom objects or sets: convert inside the expression (`sorted(...)`,
+  `list(...)`, `obj.to_dict()`, `str(...)`). `True` does not equal `1`.
+- Use only the **standard library** (no `pip`, no third-party packages, no `pytest` import: simulate what you need).
+- Deterministic: no randomness, no real clock, no real `time.sleep`, no files, no network, no `input()`. For async labs
+  assert the **order of events** (record them in a list), never elapsed time. Short `await asyncio.sleep(0.01)` calls are
+  fine for ordering; keep every test under about a second.
+- `print()` output appears under **Run**; the **Check answer** tests are what count.
+- Starter code: function/class stubs that raise nothing at import time, with a `# TODO` marker. Indent with 4 spaces.
+- Where the topic is a tool (Git, uv, Ruff, mypy, Claude Code, the terminal) the lab is a **small simulation of the idea**
+  and the lab `intro_md` and `task_md` must say so plainly.
+- Verify before you finish: `backend\.venv\Scripts\python.exe scripts\check-python-labs.py --lab content\labs\<lab-id>.yaml`
+  (run from the repo root). It runs the solution and the starter through the same runner the browser uses
+  (`frontend/public/sandbox/py_runner.py`) under real CPython. The solution must pass every test; the starter at most half.
+- Lessons for the Python world use the same 8-heading structure. Code in the lessons is Python (fenced ```python) and
+  command lines are fenced ```bash or ```text. Teach the real tool/library even when the lab is a simulation.
+
+```yaml
+sandbox:
+  language: python
+  task_md: |
+    Implement `slugify(title)`. Press **Run** to print output or **Check answer** to run the tests.
+  starter_code: |
+    def slugify(title):
+        # TODO: lowercase, trim, replace runs of spaces with "-"
+        return ""
+  solution_code: |
+    def slugify(title):
+        return "-".join(title.lower().split())
+  tests:
+    - name: "joins words with hyphens"
+      expr: 'slugify("Hello World")'
+      expected: "hello-world"
+    - name: "collapses repeated spaces"
+      expr: 'slugify("  a   b ")'
+      expected: "a-b"
+```
+
 ## YAML pitfalls
 
 Quote any string containing `:`, `#`, `[`, `{`, a leading `-`/`*`/`&`/`!`/`%`/`@`, or that looks like a boolean/number/date (`yes`, `no`, `1.5`, `2026-01-01`). Use double quotes and escape inner double quotes. Keep each question's fields indented consistently.

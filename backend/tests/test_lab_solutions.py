@@ -7,6 +7,7 @@ The checker runs each lab's solution and starter code through the same core the 
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -14,21 +15,19 @@ import pytest
 from app.content.loader import load_catalog
 
 ROOT = Path(__file__).resolve().parents[2]
-CHECKER = ROOT / "scripts" / "check-labs.mjs"
+JS_CHECKER = ROOT / "scripts" / "check-labs.mjs"
+PY_CHECKER = ROOT / "scripts" / "check-python-labs.py"
 NODE = shutil.which("node")
 
-pytestmark = pytest.mark.skipif(NODE is None, reason="Node.js is needed to run the lab checker")
 
-
-def run_checker(labs):
-    out = subprocess.run(
-        [NODE, str(CHECKER)],
-        input=json.dumps(labs),
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=True,
-    )
+def run_checker(labs, language="javascript"):
+    if language == "python":
+        command = [sys.executable, str(PY_CHECKER)]
+    else:
+        if NODE is None:
+            pytest.skip("Node.js is needed to run the JavaScript lab checker")
+        command = [NODE, str(JS_CHECKER)]
+    out = subprocess.run(command, input=json.dumps(labs), capture_output=True, text=True, timeout=600, check=True)
     return json.loads(out.stdout)
 
 
@@ -36,6 +35,7 @@ def sandbox_labs(catalog):
     return [
         {
             "id": lab.id,
+            "language": lab.sandbox.language,
             "starter_code": lab.sandbox.starter_code,
             "solution_code": lab.sandbox.solution_code,
             "tests": [t.model_dump() for t in lab.sandbox.tests],
@@ -49,7 +49,12 @@ def sandbox_labs(catalog):
 def reports():
     catalog = load_catalog(ROOT / "content")
     labs = sandbox_labs(catalog)
-    return {r["id"]: r for r in run_checker(labs)}, labs
+    by_id = {}
+    for language in ("javascript", "python"):
+        subset = [lab for lab in labs if lab["language"] == language]
+        if subset:
+            by_id.update({r["id"]: r for r in run_checker(subset, language)})
+    return by_id, labs
 
 
 def test_checker_itself_detects_good_bad_and_endless_code():
@@ -68,6 +73,29 @@ def test_checker_itself_detects_good_bad_and_endless_code():
     assert by_id["good"]["solution"]["passed"] == 2 and by_id["good"]["starter"]["passed"] == 0
     assert by_id["wrong"]["solution"]["passed"] == 1
     assert by_id["loop"]["solution"]["passed"] == 0 and by_id["loop"]["solution"]["setupError"]
+
+
+def test_python_checker_detects_good_bad_async_and_endless_code():
+    tests = [
+        {"name": "a", "expr": "double(2)", "expected": 4},
+        {"name": "b", "expr": "await slow_double(3)", "expected": 6},
+        {"name": "c", "expr": "True", "expected": 1},
+    ]
+    good = "import asyncio\ndef double(n):\n    return n * 2\nasync def slow_double(n):\n    await asyncio.sleep(0)\n    return n * 2\n"
+    report = run_checker(
+        [
+            {"id": "good", "starter_code": "def double(n):\n    pass\n", "solution_code": good, "tests": tests},
+            {"id": "loop", "starter_code": "pass", "solution_code": "while True:\n    pass\n", "tests": tests},
+            {"id": "syntax", "starter_code": "def (", "solution_code": "def (", "tests": tests},
+        ],
+        "python",
+    )
+    by_id = {r["id"]: r for r in report}
+    assert by_id["good"]["solution"]["passed"] == 2, by_id["good"]["solution"]  # True must not equal 1
+    assert by_id["good"]["solution"]["failures"][0]["name"] == "c"
+    assert by_id["good"]["starter"]["passed"] == 0
+    assert "timed out" in by_id["loop"]["solution"]["setupError"]
+    assert "SyntaxError" in by_id["syntax"]["solution"]["setupError"]
 
 
 def test_every_solution_passes_all_of_its_tests(reports):

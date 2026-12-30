@@ -23,12 +23,24 @@ const nextConfig: NextConfig = {
   },
   // The sandbox worker runs learner code, so its own CSP forbids every network request; only eval is allowed.
   async headers() {
+    const noStore = [{ key: "Cache-Control", value: "no-store" }];
     return [
       {
         source: "/sandbox/worker.js",
         headers: [
           { key: "Content-Security-Policy", value: "default-src 'none'; script-src 'unsafe-eval'" },
-          { key: "Cache-Control", value: "no-store" },
+          ...noStore,
+        ],
+      },
+      {
+        // Pyodide needs wasm compilation and to read its own files, so same-origin requests stay allowed here.
+        source: "/sandbox/python-worker.js",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'",
+          },
+          ...noStore,
         ],
       },
     ];

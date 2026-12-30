@@ -1,0 +1,213 @@
+id: error-handling-lab
+title: "Handle errors on purpose"
+concept_id: error-handling
+intro_md: |
+  You will practise the full `try` statement: raising your own exceptions, chaining a cause, running `else` and `finally`, and writing a small **retry helper**.
+  Everything is deterministic and runs in your browser. The "flaky" actions are simulated by a helper, and the retry helper never really sleeps: it calls a `sleep` function you are given, so the tests can record the delays instead of waiting.
+sandbox:
+  language: python
+  task_md: |
+    Implement **`parse_port`**, **`run_step`** and **`retry`**. The custom exceptions and two helpers (`outcome`, `make_flaky`) are already provided.
+    Press **Run** to see your code print, or **Check answer** to run the tests.
+  starter_code: |
+    # Provided: custom exceptions. They are ordinary classes that derive from Exception.
+    class ConfigError(Exception):
+        """A setting is missing or has an unusable value."""
+
+
+    class RetryError(Exception):
+        """An action still failed after every allowed attempt."""
+
+
+    # Provided helpers (you do not need to change them).
+    def outcome(func):
+        """Call func() and describe what happened as plain data."""
+        try:
+            return ["returned", func()]
+        except Exception as error:
+            cause = type(error.__cause__).__name__ if error.__cause__ is not None else None
+            return ["raised", type(error).__name__, cause]
+
+
+    def make_flaky(failures, error=ConnectionError):
+        """Return an action that raises `error` for its first `failures` calls, then returns "done"."""
+        calls = {"count": 0}
+
+        def action():
+            calls["count"] += 1
+            if calls["count"] <= failures:
+                raise error("simulated failure")
+            return "done"
+
+        return action
+
+
+    # Step 1. Turn text into a port number between 1 and 65535 (inclusive).
+    # Text that is not a whole number -> raise ConfigError, chained from the original error.
+    # A number outside the range     -> raise ConfigError.
+    def parse_port(text):
+        # TODO
+        return 0
+
+
+    # Step 2. Run action() and record what happens in the list `events`.
+    # Always add "start" first. If action() succeeds add "ok" (use `else`) and return its result.
+    # If it raises ValueError add "failed" and return None. Any other error must propagate.
+    # Whatever happens, add "cleanup" last (use `finally`).
+    def run_step(action, events):
+        # TODO
+        return None
+
+
+    # Step 3. Call action() up to `attempts` times, retrying only errors listed in `retry_on`.
+    # Before each retry call sleep(delay): the delay starts at 1 and doubles (1, 2, 4, ...).
+    # Do not sleep after the last failed attempt; raise RetryError chained from that error instead.
+    # An error that is not in `retry_on` must propagate immediately.
+    def retry(action, attempts, sleep, retry_on=(ConnectionError,)):
+        # TODO
+        return None
+
+
+    # Try it out:
+    print(outcome(lambda: parse_port("8080")))
+  solution_code: |
+    class ConfigError(Exception):
+        """A setting is missing or has an unusable value."""
+
+
+    class RetryError(Exception):
+        """An action still failed after every allowed attempt."""
+
+
+    def outcome(func):
+        """Call func() and describe what happened as plain data."""
+        try:
+            return ["returned", func()]
+        except Exception as error:
+            cause = type(error.__cause__).__name__ if error.__cause__ is not None else None
+            return ["raised", type(error).__name__, cause]
+
+
+    def make_flaky(failures, error=ConnectionError):
+        """Return an action that raises `error` for its first `failures` calls, then returns "done"."""
+        calls = {"count": 0}
+
+        def action():
+            calls["count"] += 1
+            if calls["count"] <= failures:
+                raise error("simulated failure")
+            return "done"
+
+        return action
+
+
+    def parse_port(text):
+        try:
+            port = int(text)
+        except (ValueError, TypeError) as error:
+            raise ConfigError(f"port must be a whole number, got {text!r}") from error
+        if not 1 <= port <= 65535:
+            raise ConfigError(f"port must be between 1 and 65535, got {port}")
+        return port
+
+
+    def run_step(action, events):
+        events.append("start")
+        try:
+            result = action()
+        except ValueError:
+            events.append("failed")
+            return None
+        else:
+            events.append("ok")
+            return result
+        finally:
+            events.append("cleanup")
+
+
+    def retry(action, attempts, sleep, retry_on=(ConnectionError,)):
+        delay = 1
+        for attempt in range(1, attempts + 1):
+            try:
+                return action()
+            except retry_on as error:
+                if attempt == attempts:
+                    raise RetryError(f"gave up after {attempts} attempts") from error
+                sleep(delay)
+                delay *= 2
+
+
+    print(outcome(lambda: parse_port("8080")))
+  tests:
+    - name: "parse_port returns an int for valid text, even with spaces around it"
+      expr: '[parse_port("8080"), parse_port(" 65535 ")]'
+      expected: [8080, 65535]
+    - name: "parse_port raises ConfigError chained from the original error for non-numeric text and None"
+      expr: '[outcome(lambda: parse_port("abc")), outcome(lambda: parse_port(None))]'
+      expected: [["raised", "ConfigError", "ValueError"], ["raised", "ConfigError", "TypeError"]]
+    - name: "parse_port rejects numbers outside 1 to 65535"
+      expr: '[outcome(lambda: parse_port("0")), outcome(lambda: parse_port("65536"))]'
+      expected: [["raised", "ConfigError", null], ["raised", "ConfigError", null]]
+    - name: "run_step records start, ok, cleanup when the action succeeds"
+      expr: '(lambda ev: [run_step(lambda: 42, ev), ev])([])'
+      expected: [42, ["start", "ok", "cleanup"]]
+    - name: "run_step handles ValueError and still cleans up"
+      expr: '(lambda ev: [run_step(lambda: int("x"), ev), ev])([])'
+      expected: [null, ["start", "failed", "cleanup"]]
+    - name: "run_step lets other errors propagate but still runs cleanup"
+      expr: '(lambda ev: [outcome(lambda: run_step(lambda: 1 / 0, ev)), ev])([])'
+      expected: [["raised", "ZeroDivisionError", null], ["start", "cleanup"]]
+    - name: "retry succeeds after two failures and sleeps 1 then 2"
+      expr: '(lambda waits: [retry(make_flaky(2), 3, waits.append), waits])([])'
+      expected: ["done", [1, 2]]
+    - name: "retry gives up with a chained RetryError and no sleep after the last attempt"
+      expr: '(lambda waits: [outcome(lambda: retry(make_flaky(5), 3, waits.append)), waits])([])'
+      expected: [["raised", "RetryError", "ConnectionError"], [1, 2]]
+    - name: "retry does not sleep after a first-try success and does not retry errors outside retry_on"
+      expr: '(lambda waits: [retry(make_flaky(0), 3, waits.append), outcome(lambda: retry(make_flaky(1, ValueError), 3, waits.append)), waits])([])'
+      expected: ["done", ["raised", "ValueError", null], []]
+  hints:
+    - "Each function practises one part of the `try` statement. `parse_port` translates an error, `run_step` uses `except`, `else` and `finally` together, and `retry` decides whether to catch an error at all."
+    - "For `parse_port`, wrap only the conversion in `try`. Two different built-in errors can come out of it (think about what `None` does), and you want to keep the original one as the cause. The range check is your own code, so it belongs after the `try`."
+    - "For `run_step`, the diary rule is: \"start\" first, then exactly one of \"failed\" or \"ok\", then \"cleanup\" last. Only ValueError gets an `except`. For `retry`, loop over the attempt numbers, catch only the allowed errors, and decide inside the handler whether this was the last attempt."
+    - "`retry` sketch: `delay = 1`; `for attempt in range(1, attempts + 1):` then `try: return action()` and `except retry_on as error:`. On the last attempt `raise RetryError(...) from error`; otherwise `sleep(delay)` and double `delay`. For `run_step`, `result = action()` goes in `try`, `return None` after \"failed\" in `except ValueError`, and `return result` after \"ok\" in `else`; `finally` appends \"cleanup\"."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Real programs fail in ordinary ways: bad input, a network call that times out, a file that is missing. This exercise builds three small tools for dealing with that **on purpose** rather than by accident:
+
+        1. **`parse_port`** raises your own `ConfigError` and keeps the original error as its cause.
+        2. **`run_step`** uses `except`, `else` and `finally` together.
+        3. **`retry`** tries an action again after certain errors, and gives up cleanly.
+
+        Nothing here touches the network or the clock. `make_flaky` simulates an action that fails a set number of times, and `retry` calls a `sleep` function you receive, so the tests can record the delays instead of waiting.
+    - title: "Background: how try statements flow"
+      body_md: |
+        ```python
+        try:
+            result = risky()        # runs first; the rest is skipped if it raises
+        except ValueError:          # runs only if the error is a ValueError (or a subclass)
+            ...
+        else:
+            ...                     # runs only if the try clause raised nothing
+        finally:
+            ...                     # runs in every case, as the last step
+        ```
+
+        - An `except` clause matches the named class **and its subclasses**; the first matching clause wins.
+        - An error that no `except` clause matches keeps flying up to the caller, after `finally` has run.
+        - `raise NewError(...) from error` records `error` as the **cause** of the new exception (`__cause__`). A plain `raise` inside `except` re-raises the current one.
+        - Keep the `try` clause small, so you only catch errors from the code you meant to protect.
+    - title: "Approach: build it one function at a time"
+      body_md: |
+        **`parse_port`.** Convert with `int(text)` inside `try`. Two different built-in errors can come out of it: `ValueError` for text like `"abc"` and `TypeError` for `None`. Translate both into a `ConfigError` with `from error`. Check the range *after* the `try`, because that error is raised by your own code and has no earlier cause.
+
+        **`run_step`.** Think of the events list as a diary. `"start"` goes first, outside the `try`. Then exactly one of `"failed"` or `"ok"` is added, and `"cleanup"` is added last, whatever happened. When the action raises something other than `ValueError`, the list should still end with `"cleanup"`.
+
+        **`retry`.** The loop counts attempts from 1. On an error you are allowed to retry, either give up (last attempt) or wait and try again. The delay doubles each time: 1, 2, 4. Errors outside `retry_on` are simply not caught, so they propagate unchanged.
+    - title: "How the tests look at errors"
+      body_md: |
+        A test is a single expression, so it cannot contain a `try` statement. The provided helper **`outcome(func)`** does the catching for the tests: it returns `["returned", value]` or `["raised", ErrorName, CauseName]`. When you press **Run**, you can use it too, for example `print(outcome(lambda: parse_port("abc")))`.
+
+        `make_flaky(2)` returns an action that raises `ConnectionError` twice and then returns `"done"`. Passing `waits.append` as `sleep` lets a test collect the delays your `retry` asks for.
+steps: []

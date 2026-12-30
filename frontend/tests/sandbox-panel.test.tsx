@@ -10,9 +10,11 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   answerLabStep: vi.fn(),
 }));
 vi.mock("@/lib/sandbox", () => ({ runSandbox: vi.fn() }));
+vi.mock("@/lib/python-sandbox", () => ({ runPython: vi.fn(), warmPython: vi.fn() }));
 
 import * as api from "@/lib/api";
 import { LabView } from "@/components/LabView";
+import * as pythonLib from "@/lib/python-sandbox";
 import * as sandboxLib from "@/lib/sandbox";
 
 const lab: Lab = {
@@ -215,5 +217,41 @@ describe("solution", () => {
     render(<LabView lab={lab} />);
     await user.click(screen.getByRole("button", { name: /show the solution/i }));
     expect(await screen.findByText("prerequisites not completed")).toBeInTheDocument();
+  });
+});
+
+describe("python sandbox", () => {
+  const pythonLab: Lab = {
+    ...lab,
+    sandbox: { ...lab.sandbox!, language: "python", starter_code: "def double(n):\n    # TODO\n    pass" },
+  };
+
+  it("runs learner code through the Python runner, starts loading it early, and indents with four spaces", async () => {
+    const user = userEvent.setup();
+    vi.mocked(pythonLib.runPython).mockResolvedValue(pass);
+    vi.mocked(api.completeSandbox).mockResolvedValue({ sandbox_completed: true, lab_completed: true });
+    render(<LabView lab={pythonLab} />);
+    expect(pythonLib.warmPython).toHaveBeenCalled();
+    expect(screen.getByLabelText("Your code (Python)")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
+    expect(await screen.findByTestId("sandbox-solved")).toBeInTheDocument();
+    expect(pythonLib.runPython).toHaveBeenCalledWith(
+      pythonLab.sandbox!.starter_code,
+      pythonLab.sandbox!.tests,
+      expect.objectContaining({ onLoading: expect.any(Function) }),
+    );
+    expect(sandboxLib.runSandbox).not.toHaveBeenCalled();
+
+    const editor = screen.getByLabelText(/your code/i) as HTMLTextAreaElement;
+    await user.clear(editor);
+    await user.click(editor);
+    await user.keyboard("{Tab}x");
+    expect(editor.value).toBe("    x");
+  });
+
+  it("does not start Python for a JavaScript lab", () => {
+    render(<LabView lab={lab} />);
+    expect(pythonLib.warmPython).not.toHaveBeenCalled();
   });
 });

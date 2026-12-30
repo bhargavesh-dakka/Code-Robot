@@ -1,0 +1,189 @@
+id: blocking-calls-in-async-code-lab
+title: "Spot the stall"
+concept_id: blocking-calls-in-async-code
+intro_md: |
+  You will measure how a coroutine that **never awaits** freezes every other task, and then fix it by yielding between chunks of work.
+  This is a **deterministic simulation**: instead of real `time.sleep` or the real clock, a toy `VirtualClock` moves forward only when a function pretends to do blocking work.
+  A "heartbeat" task records that clock each time it gets to run, so the **gap between heartbeats** shows how long the event loop was stalled.
+  The sandbox runs your Python for real, in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    Implement **`max_gap`**, **`cooperative_crunch`** and **`run_demo`**. The blocking version and the heartbeat are given.
+    Press **Check answer** to run the tests. **Run** shows anything you `print`. Do not call `asyncio.run`: the tests await your functions for you.
+  starter_code: |
+    import asyncio
+
+
+    class VirtualClock:
+        """Given: a fake clock. It moves only when something blocks."""
+
+        def __init__(self):
+            self.now = 0
+
+        def block(self, ms):
+            self.now += ms
+
+
+    async def heartbeat(clock, log, beats):
+        """Given: records the clock each time this task gets a turn on the event loop."""
+        times = []
+        for n in range(beats):
+            times.append(clock.now)
+            log.append(f"beat:{n}")
+            await asyncio.sleep(0)
+        return times
+
+
+    async def blocking_crunch(clock, log, chunks, cost, every=1):
+        """Given: BAD. Does all the work without ever awaiting, so nothing else can run."""
+        for i in range(chunks):
+            log.append(f"work:{i}")
+            clock.block(cost)
+        return chunks
+
+
+    # Step 1. The largest difference between two neighbouring timestamps.
+    # max_gap([0, 10, 25, 30]) -> 15. With fewer than two timestamps the answer is 0.
+    def max_gap(times):
+        # TODO
+        return 0
+
+
+    # Step 2. The same work as blocking_crunch, but hand control back to the event loop
+    # (await asyncio.sleep(0)) after every `every` chunks. Return the number of chunks.
+    async def cooperative_crunch(clock, log, chunks, cost, every=1):
+        # TODO
+        return 0
+
+
+    # Step 3. Run heartbeat(...) and the given `crunch` at the same time on a fresh clock and
+    # a fresh log, then return {"events", "beat_times", "max_gap", "chunks_done"}.
+    async def run_demo(crunch, chunks, cost, beats=4, every=1):
+        # TODO
+        return {}
+  solution_code: |
+    import asyncio
+
+
+    class VirtualClock:
+        """Given: a fake clock. It moves only when something blocks."""
+
+        def __init__(self):
+            self.now = 0
+
+        def block(self, ms):
+            self.now += ms
+
+
+    async def heartbeat(clock, log, beats):
+        """Given: records the clock each time this task gets a turn on the event loop."""
+        times = []
+        for n in range(beats):
+            times.append(clock.now)
+            log.append(f"beat:{n}")
+            await asyncio.sleep(0)
+        return times
+
+
+    async def blocking_crunch(clock, log, chunks, cost, every=1):
+        """Given: BAD. Does all the work without ever awaiting, so nothing else can run."""
+        for i in range(chunks):
+            log.append(f"work:{i}")
+            clock.block(cost)
+        return chunks
+
+
+    def max_gap(times):
+        gaps = [later - earlier for earlier, later in zip(times, times[1:])]
+        return max(gaps) if gaps else 0
+
+
+    async def cooperative_crunch(clock, log, chunks, cost, every=1):
+        for i in range(chunks):
+            log.append(f"work:{i}")
+            clock.block(cost)
+            if (i + 1) % every == 0:
+                await asyncio.sleep(0)
+        return chunks
+
+
+    async def run_demo(crunch, chunks, cost, beats=4, every=1):
+        clock = VirtualClock()
+        log = []
+        beat_times, done = await asyncio.gather(
+            heartbeat(clock, log, beats),
+            crunch(clock, log, chunks, cost, every),
+        )
+        return {
+            "events": log,
+            "beat_times": beat_times,
+            "max_gap": max_gap(beat_times),
+            "chunks_done": done,
+        }
+  tests:
+    - name: "max_gap finds the largest gap between neighbours"
+      expr: 'max_gap([0, 10, 25, 30])'
+      expected: 15
+    - name: "max_gap is 0 for an empty list and for a single timestamp"
+      expr: '[max_gap([]), max_gap([42])]'
+      expected: [0, 0]
+    - name: "the blocking version runs all the work before the heartbeat gets a turn"
+      expr: '(await run_demo(blocking_crunch, 3, 10, beats=3))["events"]'
+      expected: ["beat:0", "work:0", "work:1", "work:2", "beat:1", "beat:2"]
+    - name: "the cooperative version interleaves work and heartbeats"
+      expr: '(await run_demo(cooperative_crunch, 3, 10, beats=3))["events"]'
+      expected: ["beat:0", "work:0", "beat:1", "work:1", "beat:2", "work:2"]
+    - name: "yielding shrinks the worst stall from 40 to 10"
+      expr: '[(await run_demo(blocking_crunch, 4, 10))["max_gap"], (await run_demo(cooperative_crunch, 4, 10))["max_gap"]]'
+      expected: [40, 10]
+    - name: "yielding every 2 chunks gives a gap of 20 and finishes all the work"
+      expr: 'await run_demo(cooperative_crunch, 5, 10, beats=4, every=2)'
+      expected:
+        events: ["beat:0", "work:0", "work:1", "beat:1", "work:2", "work:3", "beat:2", "work:4", "beat:3"]
+        beat_times: [0, 20, 40, 50]
+        max_gap: 20
+        chunks_done: 5
+    - name: "yielding less often than the work lasts behaves like the blocking version"
+      expr: '(await run_demo(cooperative_crunch, 3, 10, beats=3, every=5))["events"]'
+      expected: ["beat:0", "work:0", "work:1", "work:2", "beat:1", "beat:2"]
+    - name: "with no chunks the heartbeat is never stalled"
+      expr: 'await run_demo(cooperative_crunch, 0, 10)'
+      expected:
+        events: ["beat:0", "beat:1", "beat:2", "beat:3"]
+        beat_times: [0, 0, 0, 0]
+        max_gap: 0
+        chunks_done: 0
+  hints:
+    - "`max_gap`: compare each timestamp with the next one (`zip` can pair them), take the differences, and return the largest. Think about what to return when there are no differences."
+    - "`cooperative_crunch`: it is the same loop as `blocking_crunch`, but at the right moment it must suspend once so that other tasks get a turn. Which `asyncio` call suspends for just one turn of the loop, and how does `every` decide when?"
+    - "`run_demo`: make a clock and an empty log, start `heartbeat` and `crunch` together with `asyncio.gather` (the heartbeat first, so it gets the first turn), then build the result dict from the two values `gather` returns."
+    - "Nearly the answer: in `cooperative_crunch`, after `clock.block(cost)` add `if (i + 1) % every == 0: await asyncio.sleep(0)`. In `run_demo`, use `beat_times, done = await asyncio.gather(heartbeat(clock, log, beats), crunch(clock, log, chunks, cost, every))`. In `max_gap`, return `max(gaps) if gaps else 0`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        An event loop runs **one task at a time** and only switches at an `await`. A coroutine that does a long job without awaiting holds the loop, so every other task waits.
+        You will make that visible, in three steps:
+
+        1. **`max_gap`** turns a list of timestamps into a "worst stall" number.
+        2. **`cooperative_crunch`** fixes the blocking function by yielding between chunks.
+        3. **`run_demo`** runs a heartbeat next to a worker and reports what happened.
+
+        The clock is fake on purpose, so the result is the same on every machine.
+    - title: "Background: why a blocking call stalls everything"
+      body_md: |
+        - The event loop switches between tasks only when the running task hits an `await` that suspends.
+        - A plain function call such as a long calculation, `time.sleep`, or a blocking file or network call never suspends. Everything else waits until it returns.
+        - `await asyncio.sleep(0)` suspends the current task for one turn of the loop, so other ready tasks can run.
+        - For real blocking work, the standard library offers `asyncio.to_thread` and `loop.run_in_executor`, which move the call out of the loop's thread. They use threads, so this browser sandbox leaves them to the lesson.
+    - title: "Approach, step by step"
+      body_md: |
+        Trace the blocking case by hand with 3 chunks of cost 10:
+
+        ```text
+        beat:0 (t=0)   work:0 work:1 work:2 (t=30)   beat:1 (t=30)   beat:2
+        ```
+
+        The heartbeat waited from 0 to 30, a stall of 30. With the cooperative version the two tasks take turns, so the heartbeat sees 0, 10, 20 and the worst gap is 10.
+
+        With `every=2`, the worker yields only after chunks 2 and 4, so the gaps grow to 20. Yielding less often means longer stalls, but fewer switches. If `every` is larger than the number of chunks, the worker never yields and behaves like the blocking version.

@@ -122,7 +122,7 @@ class GuideSection(_Strict):
 
 class SandboxTest(_Strict):
     name: str
-    expr: str  # JavaScript expression evaluated after the learner's code has run
+    expr: str  # expression evaluated after the learner's code has run (JavaScript or Python, per the sandbox language)
     expected: Any  # JSON value the expression must deep-equal
 
     @model_validator(mode="after")
@@ -135,7 +135,7 @@ class SandboxTest(_Strict):
 class Sandbox(_Strict):
     """A hands-on coding exercise that runs entirely in the learner's browser."""
 
-    language: Literal["javascript"] = "javascript"
+    language: Literal["javascript", "python"] = "javascript"
     task_md: str
     starter_code: str
     solution_code: str

@@ -1,0 +1,182 @@
+id: clean-code-lab
+title: "Untangle a price calculator"
+concept_id: clean-code
+intro_md: |
+  The starter holds one working but **tangled** function, `f(a, b, c)`. You will refactor it into small functions with clear names, named constants, and early returns, **without changing what it calculates**.
+  The tests check behaviour and the names of the pieces. They cannot judge style, so treat the guide as a checklist for readability.
+  Prices are whole cents. Everything runs in your browser.
+sandbox:
+  language: python
+  task_md: |
+    Replace the tangled `f` with **`discount_percent`**, **`shipping_cents`** and **`order_total_cents`**, and name the four constants. Keep the behaviour of `f`.
+    Press **Run** to compare with the original, or **Check answer** to run the tests.
+  starter_code: |
+    # Named constants replace the "magic numbers" in f. Give each its real value.
+    MEMBER_DISCOUNT_PERCENT = 0  # TODO
+    BULK_DISCOUNT_PERCENT = 0  # TODO
+    BULK_MIN_UNITS = 0  # TODO
+    FREE_SHIPPING_MIN_CENTS = 0  # TODO
+    SHIPPING_FEE_CENTS = 0  # TODO
+
+
+    # The tangled original. Read it, work out the rules, then refactor.
+    # (a = subtotal in cents, b = is a member, c = number of units)
+    def f(a, b, c):
+        if a > 0:
+            if b == True:
+                d = 10
+            else:
+                if c >= 10:
+                    d = 5
+                else:
+                    d = 0
+            t = a - a * d // 100
+            if t < 5000:
+                t = t + 499
+            return t
+        else:
+            return 0
+
+
+    # Members get a discount; otherwise large orders get a smaller one; otherwise none.
+    # Use early returns, not nested if/else.
+    def discount_percent(is_member, units):
+        # TODO
+        return 0
+
+
+    # Shipping costs a fee, unless the amount is at least the free-shipping minimum.
+    def shipping_cents(amount_cents):
+        # TODO
+        return 0
+
+
+    # Subtotal -> discounted amount -> plus shipping (decided AFTER the discount).
+    # An order with nothing to pay costs 0 (no shipping).
+    # Build it from the two functions above.
+    def order_total_cents(subtotal_cents, is_member, units):
+        # TODO
+        return 0
+
+
+    # Try it out: the rewrite should give the same answer as f.
+    print(f(5500, True, 1), order_total_cents(5500, True, 1))
+  solution_code: |
+    MEMBER_DISCOUNT_PERCENT = 10
+    BULK_DISCOUNT_PERCENT = 5
+    BULK_MIN_UNITS = 10
+    FREE_SHIPPING_MIN_CENTS = 5000
+    SHIPPING_FEE_CENTS = 499
+
+
+    def f(a, b, c):
+        if a > 0:
+            if b == True:
+                d = 10
+            else:
+                if c >= 10:
+                    d = 5
+                else:
+                    d = 0
+            t = a - a * d // 100
+            if t < 5000:
+                t = t + 499
+            return t
+        else:
+            return 0
+
+
+    def discount_percent(is_member, units):
+        if is_member:
+            return MEMBER_DISCOUNT_PERCENT
+        if units >= BULK_MIN_UNITS:
+            return BULK_DISCOUNT_PERCENT
+        return 0
+
+
+    def shipping_cents(amount_cents):
+        if amount_cents >= FREE_SHIPPING_MIN_CENTS:
+            return 0
+        return SHIPPING_FEE_CENTS
+
+
+    def order_total_cents(subtotal_cents, is_member, units):
+        if subtotal_cents <= 0:
+            return 0
+        percent = discount_percent(is_member, units)
+        discounted = subtotal_cents - subtotal_cents * percent // 100
+        return discounted + shipping_cents(discounted)
+
+
+    print(f(5500, True, 1), order_total_cents(5500, True, 1))
+  tests:
+    - name: "a member gets the member discount, even on a large order"
+      expr: '[discount_percent(True, 1), discount_percent(True, 20)]'
+      expected: [10, 10]
+    - name: "a non-member gets the bulk discount from 10 units, not before"
+      expr: '[discount_percent(False, 9), discount_percent(False, 10)]'
+      expected: [0, 5]
+    - name: "shipping is free from the minimum amount upward"
+      expr: '[shipping_cents(4999), shipping_cents(5000)]'
+      expected: [499, 0]
+    - name: "a big member order is discounted and ships free"
+      expr: 'order_total_cents(10000, True, 2)'
+      expected: 9000
+    - name: "shipping is decided after the discount"
+      expr: 'order_total_cents(5500, True, 1)'
+      expected: 5449
+    - name: "a small order pays the shipping fee"
+      expr: 'order_total_cents(1000, False, 1)'
+      expected: 1499
+    - name: "the discount rounds down to whole cents and the free-shipping line is tested on the discounted amount"
+      expr: '[order_total_cents(999, True, 1), order_total_cents(5555, True, 1), order_total_cents(5554, True, 1)]'
+      expected: [1399, 5000, 5498]
+    - name: "an empty order costs nothing"
+      expr: '[order_total_cents(0, True, 0), order_total_cents(-5, False, 1)]'
+      expected: [0, 0]
+    - name: "the refactored code matches the original on a range of orders"
+      expr: '[order_total_cents(a, b, c) == f(a, b, c) for a, b, c in [(0, False, 0), (1000, False, 1), (5000, False, 3), (5500, True, 1), (6000, False, 10), (10000, True, 2)]]'
+      expected: [true, true, true, true, true, true]
+  hints:
+    - "Read `f` slowly: what is `d`, what is `t`, and what does each bare number decide? Name each of the five numbers by its meaning, then put the values in the constants at the top."
+    - "`discount_percent` is a ladder of questions asked in priority order. When one is answered, `return` straight away; no `else` is needed after a `return`."
+    - "`shipping_cents` is one question about the amount. `order_total_cents` should reject an empty order first (a guard clause), then work out the discounted amount, and only then ask `shipping_cents` about that discounted amount."
+    - "Near-solution: `if is_member: return MEMBER_DISCOUNT_PERCENT`, then `if units >= BULK_MIN_UNITS: return BULK_DISCOUNT_PERCENT`, then `return 0`. Shipping: `if amount_cents >= FREE_SHIPPING_MIN_CENTS: return 0`, else `SHIPPING_FEE_CENTS`. Total: `if subtotal_cents <= 0: return 0`, then `discounted = subtotal_cents - subtotal_cents * percent // 100` and `return discounted + shipping_cents(discounted)`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Code is read far more often than it is written, so it pays to make it easy to read. This exercise gives you a function that works but is hard to follow, and asks you to improve **how it is written** while keeping **what it does** identical.
+
+        You will practise four widely used habits:
+
+        - **Descriptive names** for functions and constants.
+        - **Named constants** instead of unexplained numbers ("magic numbers").
+        - **Early returns** instead of deep nesting.
+        - **Small functions that each do one job.**
+
+        These are common conventions and trade-offs, not laws. The best style for a project is the one its team agrees on.
+    - title: "Background: reading the tangled original"
+      body_md: |
+        ```python
+        def f(a, b, c):
+            if a > 0:
+                if b == True:
+                    d = 10
+                ...
+        ```
+
+        Questions a reader has to answer here: what are `a`, `b`, `c` and `d`? Why 10? Why 5000? What does 499 mean? Which `else` belongs to which `if`?
+
+        Python's own style guide, PEP 8, recommends lowercase names with underscores for functions and variables, and ALL_CAPS names for constants. It also advises against writing `== True` to test a boolean. PEP 20 ("The Zen of Python") says that flat is better than nested and that readability counts.
+    - title: "Approach: refactor in small safe steps"
+      body_md: |
+        1. **Name the numbers.** Find each literal in `f` and decide what it means: member discount, bulk discount, the unit count for bulk, the free-shipping line, the shipping fee. Put them in the constants at the top.
+        2. **Extract the decisions.** The `d` branch becomes `discount_percent`. Use `return` as soon as the answer is known, so no `else` is needed.
+        3. **Extract the shipping rule** into `shipping_cents`. Read the original carefully: the free-shipping line is checked against the amount **after** the discount.
+        4. **Compose them** in `order_total_cents`. Start with a guard clause for an empty order so the main path stays unindented.
+
+        After each step press **Run**: the two numbers printed at the bottom should match. The last test compares your function with `f` directly, so keep `f` in your code.
+    - title: "What the tests cannot tell you"
+      body_md: |
+        The tests pass if the behaviour is right and the names exist. They cannot tell whether your names are good or whether the code reads well. After the tests pass, re-read your solution as if someone else had written it: would you understand it without the comments? If not, rename something.
+steps: []

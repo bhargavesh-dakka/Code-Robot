@@ -1,7 +1,7 @@
 id: python-foundations
 title: "Python and Dev Foundations"
 order: 1
-status: locked
+status: live
 concept_names:
   - "Async Programming"
   - "OOP"
@@ -18,4 +18,20 @@ concept_names:
   - "AI Coding Assistants (Claude Code)"
   - "Blocking Calls in Async Code"
   - "Linux and the Terminal"
-concepts: []
+concepts:
+  # Learning order (every prerequisite comes before the concept that needs it), not the PDF's order.
+  - error-handling
+  - oop
+  - clean-code
+  - type-hints
+  - linux-and-the-terminal
+  - git-and-github
+  - uv
+  - logging
+  - unit-testing-with-pytest
+  - integration-testing
+  - ruff
+  - mypy
+  - async-programming
+  - blocking-calls-in-async-code
+  - ai-coding-assistants-claude-code

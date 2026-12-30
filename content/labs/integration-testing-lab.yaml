@@ -1,0 +1,306 @@
+id: integration-testing-lab
+title: "Fakes and the seam"
+concept_id: integration-testing
+intro_md: |
+  You will build three honest in-memory fakes (a clock, a user repository and a mailer) and use them to test how a real `SignupService` works with its collaborators.
+  This is a **small simulation of the idea** of integration testing. The sandbox cannot import `pytest` or reach a real database or mail server, so the fakes stand in for them and the checks are plain Python expressions.
+  The lesson shows the same pattern with real pytest fixtures. Your code runs for real, in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    Implement the fakes **`FakeClock`**, **`InMemoryUserRepo`** and **`FakeMailer`** so that the provided `SignupService` works with them.
+    This is a **simulation**: no real database, network or pytest is involved. Leave `SignupService`, `make_service` and the helpers as they are.
+    Press **Run** to try it or **Check answer** to run the tests.
+  starter_code: |
+    class DuplicateEmail(Exception):
+        pass
+
+
+    # Provided: the real component under test. It only knows its collaborators through these methods:
+    #   repo.exists(email), repo.save(user)
+    #   mailer.send(to, subject)   (may raise ConnectionError)
+    #   clock.now()
+    class SignupService:
+        def __init__(self, repo, mailer, clock):
+            self.repo = repo
+            self.mailer = mailer
+            self.clock = clock
+
+        def register(self, email):
+            email = email.strip().lower()
+            if self.repo.exists(email):
+                raise DuplicateEmail(email)
+            try:
+                self.mailer.send(email, "Welcome!")
+                welcome_sent = True
+            except ConnectionError:
+                welcome_sent = False
+            user = {"email": email, "created_at": self.clock.now(), "welcome_sent": welcome_sent}
+            self.repo.save(user)
+            return user
+
+
+    # Fake 1. A clock you control. now() returns the current number; advance(seconds) moves it forward.
+    class FakeClock:
+        def __init__(self, start):
+            # TODO
+            pass
+
+        def now(self):
+            # TODO
+            return 0
+
+        def advance(self, seconds):
+            # TODO
+            pass
+
+
+    # Fake 2. A repository that keeps users in a dict keyed by email.
+    #   exists(email) -> bool           save(user) -> stores a COPY of the dict (users have an "email" key)
+    #   get(email) -> a COPY or None    count() -> how many users are stored
+    # Copies matter: a real database never hands back the very same object you saved.
+    class InMemoryUserRepo:
+        def exists(self, email):
+            # TODO
+            return False
+
+        def save(self, user):
+            # TODO
+            pass
+
+        def get(self, email):
+            # TODO
+            return None
+
+        def count(self):
+            # TODO
+            return 0
+
+
+    # Fake 3. A mailer that records messages instead of sending them.
+    #   send(to, subject) appends the tuple (to, subject) to self.sent.
+    #   If the mailer was created with fail=True, send raises ConnectionError("smtp down") instead.
+    class FakeMailer:
+        def __init__(self, fail=False):
+            # TODO
+            self.sent = []
+
+        def send(self, to, subject):
+            # TODO
+            pass
+
+
+    # Provided helpers used by the tests.
+    def make_service(mail_fails=False):
+        clock = FakeClock(1000)
+        repo = InMemoryUserRepo()
+        mailer = FakeMailer(fail=mail_fails)
+        return SignupService(repo, mailer, clock), repo, mailer, clock
+
+
+    def run_scenario(emails, mail_fails=False, tick=60):
+        service, repo, mailer, clock = make_service(mail_fails)
+        results = []
+        for email in emails:
+            try:
+                user = service.register(email)
+                results.append(["ok", user["email"]])
+            except DuplicateEmail:
+                results.append(["duplicate", email.strip().lower()])
+            clock.advance(tick)
+        return {
+            "results": results,
+            "stored": repo.count(),
+            "sent": [list(item) for item in mailer.sent],
+            "users": [repo.get(r[1]) for r in results if r[0] == "ok"],
+        }
+
+
+    def error_name(func):
+        try:
+            func()
+        except Exception as error:
+            return type(error).__name__
+        return None
+
+
+    # Try it out:
+    print(run_scenario(["ann@example.com"]))
+  solution_code: |
+    class DuplicateEmail(Exception):
+        pass
+
+
+    class SignupService:
+        def __init__(self, repo, mailer, clock):
+            self.repo = repo
+            self.mailer = mailer
+            self.clock = clock
+
+        def register(self, email):
+            email = email.strip().lower()
+            if self.repo.exists(email):
+                raise DuplicateEmail(email)
+            try:
+                self.mailer.send(email, "Welcome!")
+                welcome_sent = True
+            except ConnectionError:
+                welcome_sent = False
+            user = {"email": email, "created_at": self.clock.now(), "welcome_sent": welcome_sent}
+            self.repo.save(user)
+            return user
+
+
+    class FakeClock:
+        def __init__(self, start):
+            self._now = start
+
+        def now(self):
+            return self._now
+
+        def advance(self, seconds):
+            self._now += seconds
+
+
+    class InMemoryUserRepo:
+        def __init__(self):
+            self._users = {}
+
+        def exists(self, email):
+            return email in self._users
+
+        def save(self, user):
+            self._users[user["email"]] = dict(user)
+
+        def get(self, email):
+            user = self._users.get(email)
+            return dict(user) if user is not None else None
+
+        def count(self):
+            return len(self._users)
+
+
+    class FakeMailer:
+        def __init__(self, fail=False):
+            self.fail = fail
+            self.sent = []
+
+        def send(self, to, subject):
+            if self.fail:
+                raise ConnectionError("smtp down")
+            self.sent.append((to, subject))
+
+
+    def make_service(mail_fails=False):
+        clock = FakeClock(1000)
+        repo = InMemoryUserRepo()
+        mailer = FakeMailer(fail=mail_fails)
+        return SignupService(repo, mailer, clock), repo, mailer, clock
+
+
+    def run_scenario(emails, mail_fails=False, tick=60):
+        service, repo, mailer, clock = make_service(mail_fails)
+        results = []
+        for email in emails:
+            try:
+                user = service.register(email)
+                results.append(["ok", user["email"]])
+            except DuplicateEmail:
+                results.append(["duplicate", email.strip().lower()])
+            clock.advance(tick)
+        return {
+            "results": results,
+            "stored": repo.count(),
+            "sent": [list(item) for item in mailer.sent],
+            "users": [repo.get(r[1]) for r in results if r[0] == "ok"],
+        }
+
+
+    def error_name(func):
+        try:
+            func()
+        except Exception as error:
+            return type(error).__name__
+        return None
+
+
+    print(run_scenario(["ann@example.com"]))
+  tests:
+    - name: "FakeClock starts at the given time and advance moves it forward"
+      expr: '(lambda c: [c.now(), (c.advance(30), c.advance(5), c.now())[2]])(FakeClock(100))'
+      expected: [100, 135]
+    - name: "the repository returns what was saved"
+      expr: '(lambda r: (r.save({"email": "a@x.com", "n": 1}), r.get("a@x.com"))[1])(InMemoryUserRepo())'
+      expected: {"email": "a@x.com", "n": 1}
+    - name: "exists is false before a save and true after; an unknown email gives None"
+      expr: '(lambda r: [r.exists("a@x.com"), (r.save({"email": "a@x.com"}), r.exists("a@x.com"))[1], r.get("nobody@x.com")])(InMemoryUserRepo())'
+      expected: [false, true, null]
+    - name: "the repository copies on save and on get, so outside edits never reach storage"
+      expr: '(lambda r, u: (r.save(u), u.update(n=2), r.get("a@x.com").update(n=3), r.get("a@x.com")["n"])[3])(InMemoryUserRepo(), {"email": "a@x.com", "n": 1})'
+      expected: 1
+    - name: "FakeMailer records each message it is asked to send"
+      expr: '(lambda m: (m.send("a@x.com", "Hi"), m.send("b@x.com", "Yo"), m.sent)[2])(FakeMailer())'
+      expected: [["a@x.com", "Hi"], ["b@x.com", "Yo"]]
+    - name: "a failing FakeMailer raises ConnectionError"
+      expr: 'error_name(lambda: FakeMailer(fail=True).send("a@x.com", "Hi"))'
+      expected: "ConnectionError"
+    - name: "integration: two sign-ups are stored, mailed and time-stamped"
+      expr: 'run_scenario([" Ann@Example.com ", "bob@example.com"])'
+      expected:
+        results: [["ok", "ann@example.com"], ["ok", "bob@example.com"]]
+        stored: 2
+        sent: [["ann@example.com", "Welcome!"], ["bob@example.com", "Welcome!"]]
+        users:
+          - {email: "ann@example.com", created_at: 1000, welcome_sent: true}
+          - {email: "bob@example.com", created_at: 1060, welcome_sent: true}
+    - name: "integration: a duplicate email is rejected and not mailed twice"
+      expr: 'run_scenario(["a@x.com", "A@X.COM"])'
+      expected:
+        results: [["ok", "a@x.com"], ["duplicate", "a@x.com"]]
+        stored: 1
+        sent: [["a@x.com", "Welcome!"]]
+        users:
+          - {email: "a@x.com", created_at: 1000, welcome_sent: true}
+    - name: "integration: a mail outage still stores the user, flagged as not welcomed"
+      expr: 'run_scenario(["a@x.com"], mail_fails=True)'
+      expected:
+        results: [["ok", "a@x.com"]]
+        stored: 1
+        sent: []
+        users:
+          - {email: "a@x.com", created_at: 1000, welcome_sent: false}
+  hints:
+    - "Each fake needs only a little state, created in `__init__`: the clock keeps one number, the repository keeps a dict, and the mailer keeps a list plus the `fail` flag."
+    - "For the repository, think about what a real database does: it never hands back the very object you gave it. `dict(user)` makes a shallow copy. `get` must also cope with an email that was never saved."
+    - "`FakeMailer.send` has two branches, chosen by whether the mailer was told to fail. `count()` is never called by the service, only by the `run_scenario` helper. If an integration test still fails, run `print(run_scenario([...]))` and compare each key with what you expect."
+    - "Clock: `self._now = start`, `now()` returns it, `advance` does `self._now += seconds`. Repository: `self._users[user[\"email\"]] = dict(user)` in `save`, `dict(user)` or `None` in `get`, `email in self._users` in `exists`, `len(self._users)` in `count`. Mailer: if `self.fail`, `raise ConnectionError(\"smtp down\")`; otherwise `self.sent.append((to, subject))`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        A unit test checks one component alone. An **integration test** checks that components work together across their **seam**: the calls, the data shapes and the failure behaviour they agree on.
+
+        Here the real `SignupService` is already written. Your job is to write honest **fakes** for its three collaborators, so that the whole flow can run quickly and repeatably with no database, mail server or real clock.
+    - title: "Background: fakes, contracts and seams"
+      body_md: |
+        A **fake** is a lightweight working replacement for a dependency. It must obey the same **contract** as the real thing, otherwise a passing test proves nothing. The contract here is the list of methods in the starter's comment:
+
+        ```text
+        SignupService --exists/save--> repository
+        SignupService --send---------> mailer       (may raise ConnectionError)
+        SignupService --now----------> clock
+        ```
+
+        Two details make fakes honest. A repository returns **copies**, as a real database would, so edits to an object after saving do not silently change stored data. A mailer can **fail**, so you can test what the service does when a dependency breaks.
+    - title: "Approach: build each fake, then read the scenarios"
+      body_md: |
+        **Clock:** a number plus `advance`. Tests then know exact timestamps instead of racing a real clock.
+
+        **Repository:** a dict keyed by email. Copy on `save` and on `get`.
+
+        **Mailer:** record `(to, subject)` tuples in a list; raise `ConnectionError("smtp down")` when told to fail.
+
+        The scenario tests wire your three fakes into the real service. They assert on what the **fakes hold afterwards**: stored users, sent messages and timestamps. Notice that a bug in a fake can surface as a failure in an integration test even though the service is correct.
+    - title: "In real pytest"
+      body_md: |
+        With pytest you would turn each fake into a fixture, build the service in another fixture that requests them, and mark the tests with a custom marker such as `integration` so you can run or skip them with `-m`. The lesson walks through this exact example.
+steps: []

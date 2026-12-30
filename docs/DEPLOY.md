@@ -39,6 +39,12 @@ The app creates its tables on startup (Alembic migrations), so the empty databas
   still on SQLite, so check that `ARCADE_DATABASE_URL` is set.
 - The cookie is `Secure` + httpOnly (`ARCADE_COOKIE_SECURE=true`), so use the https URL.
 
+## Python sandbox runtime
+
+The Python sandbox runtime (Pyodide, about 13 MB) is installed from npm and copied into `frontend/public/sandbox/pyodide/`
+by `npm run build`, so it ships inside the image and is served by the same service. Learners download it once per browser;
+it runs in their browser, not on Render, so it does not use the 512 MB server limit.
+
 ## Updating content or code
 
 Push to the tracked branch; Render rebuilds and redeploys automatically. Content is baked into the image, so lesson edits

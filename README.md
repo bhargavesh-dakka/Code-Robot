@@ -7,11 +7,13 @@ A retro "Arcade CRT" game that teaches AI engineering: a Duolingo-style level pa
 - **Content:** Markdown/YAML files in `content/` (no code changes to add a concept)
 - **Design / plan:** `docs/superpowers/`
 
-Status: the engine is complete and the **LLMs (26 concepts) and RAG (21 concepts) worlds are fully authored**. Every topic has a full lesson (what / why / when / how / types / worked example / mistakes / takeaways), a quiz, and a lab with a coding sandbox; the other 7 worlds are locked stubs listing their concept names (244 concepts in total, from the source PDF). Content was written from fetched primary sources and then fact-checked by an independent second pass (each lesson carries `sources` and `last_verified`), but a subject-matter human review is still recommended before a public launch. Real-mode labs and hosting: see `docs/real-mode-providers.md` and `docs/DEPLOY.md`. Authoring rules: `docs/content-authoring-guide.md`; curriculum and prerequisite graph: `docs/content-curriculum-llms-rag.md`.
+Status: the engine is complete and the **Python and Dev Foundations (15), LLMs (26) and RAG (21) worlds are fully authored**. Every topic has a full lesson (what / why / when / how / types / worked example / mistakes / takeaways), a quiz, and a lab with a coding sandbox; the other 6 worlds are locked stubs listing their concept names (244 concepts in total, from the source PDF). Content was written from fetched primary sources and then fact-checked by an independent second pass (each lesson carries `sources` and `last_verified`), but a subject-matter human review is still recommended before a public launch. Real-mode labs and hosting: see `docs/real-mode-providers.md` and `docs/DEPLOY.md`. Authoring rules: `docs/content-authoring-guide.md`; curriculum and prerequisite graphs: `docs/content-curriculum-llms-rag.md`, `docs/content-curriculum-python.md`.
 
 ### The lab sandbox
 
-Each lab page has a **guide on the left** (goal, background, a walkthrough, hints revealed one at a time) and a **JavaScript sandbox on the right** (Run, Check answer, Reset, show the solution). Learner code runs only in the browser, in a dedicated Web Worker served with a Content-Security-Policy that forbids all network access (`frontend/public/sandbox/worker.js`, headers in `frontend/next.config.ts`), with a 2-second time limit that stops endless loops. **No learner code runs on the server.** Sandbox results are practice: the server records completion for a badge but cannot verify it, and no XP is awarded.
+Each lab page has a **guide on the left** (goal, background, a walkthrough, hints revealed one at a time) and a **sandbox on the right** (Run, Check answer, Reset, show the solution). LLMs and RAG labs are **JavaScript**; Python-world labs are **Python**, run with Pyodide (CPython compiled to WebAssembly). Learner code runs only in the browser, in a dedicated Web Worker served with a Content-Security-Policy (`frontend/public/sandbox/worker.js` and `python-worker.js`, headers in `frontend/next.config.ts`): the JavaScript worker forbids all network access; the Python worker may only read same-origin files (its runtime) and has `fetch`, `XMLHttpRequest` and `WebSocket` removed. Time limits (2 s JavaScript, 5 s Python) stop endless loops. **No learner code runs on the server.** Sandbox results are practice: the server records completion for a badge but cannot verify it, and no XP is awarded.
+
+The Pyodide runtime (about 13 MB, downloaded by the learner's browser once and then cached) comes from the `pyodide` npm package. `npm run dev` and `npm run build` copy it into `frontend/public/sandbox/pyodide/` (git-ignored) via `frontend/scripts/copy-pyodide.mjs`.
 
 ## Run locally (Windows PowerShell)
 
@@ -49,7 +51,7 @@ npm run lint; npm test     # unit/component tests
 npm run test:e2e           # Playwright play-through, sandbox and axe accessibility scans
 ```
 
-`backend/tests/test_lab_solutions.py` needs Node.js: it runs every lab's solution and starter code through the same core as the browser sandbox (`scripts/check-labs.mjs`) and fails if a solution does not pass all its tests or a starter is already solved. If port 8000 or 3100 is busy, set `E2E_BACKEND_PORT` / `E2E_FRONTEND_PORT` for the browser tests.
+`backend/tests/test_lab_solutions.py` runs every lab's solution and starter code through the same core as the browser sandbox and fails if a solution does not pass all its tests or a starter is already solved: JavaScript labs through Node.js (`scripts/check-labs.mjs`, needs Node), Python labs through real CPython (`scripts/check-python-labs.py`, sharing `frontend/public/sandbox/py_runner.py` with the browser). If port 8000 or 3100 is busy, set `E2E_BACKEND_PORT` / `E2E_FRONTEND_PORT` for the browser tests.
 
 ## Adding content
 

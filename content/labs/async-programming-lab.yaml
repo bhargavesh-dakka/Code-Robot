@@ -1,0 +1,178 @@
+id: async-programming-lab
+title: "Async fetching with asyncio"
+concept_id: async-programming
+intro_md: |
+  You will write four small coroutines that run toy "fetch" jobs one after another, all at once, with failures collected, and with a time limit.
+  Nothing touches the network: the `fetch` coroutine is a **simulation** that sleeps for a few hundredths of a second and writes what it does into a list.
+  Your code is judged on the **order of events** in that list and on the values returned, never on how long it took.
+  The sandbox runs your Python for real, in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    Implement **`run_sequential`**, **`run_concurrent`**, **`run_collect`** and **`with_timeout`** using the given `fetch` coroutine.
+    Press **Check answer** to run the tests. **Run** shows anything you `print`. Do not call `asyncio.run`: the tests await your functions for you.
+  starter_code: |
+    import asyncio
+
+
+    async def fetch(name, delay, log):
+        """Given: a pretend download that records what happens in `log`."""
+        log.append(f"start:{name}")
+        try:
+            await asyncio.sleep(delay)
+        except asyncio.CancelledError:
+            log.append(f"cancelled:{name}")
+            raise
+        if name.startswith("bad"):
+            log.append(f"fail:{name}")
+            raise ValueError(f"{name} failed")
+        log.append(f"end:{name}")
+        return f"data:{name}"
+
+
+    async def trace(runner, *args):
+        """Given: run `runner(*args, log)` and return both the result and the event log."""
+        log = []
+        result = await runner(*args, log)
+        return {"result": result, "log": log}
+
+
+    # A job is a (name, delay) pair, for example ("a", 0.02).
+
+    # Step 1. Await the jobs one after another. Return the results in job order.
+    async def run_sequential(jobs, log):
+        # TODO
+        return []
+
+
+    # Step 2. Run all the jobs at the same time. Return the results in JOB order.
+    async def run_concurrent(jobs, log):
+        # TODO
+        return []
+
+
+    # Step 3. Like step 2, but a failing job must not hide the others.
+    # Replace each exception in the results with the string "error: <message>".
+    async def run_collect(jobs, log):
+        # TODO
+        return []
+
+
+    # Step 4. Run one job but give up after `limit` seconds.
+    # Return the job's result, or the string "timeout" if the limit passed first.
+    async def with_timeout(job, limit, log):
+        # TODO
+        return None
+  solution_code: |
+    import asyncio
+
+
+    async def fetch(name, delay, log):
+        """Given: a pretend download that records what happens in `log`."""
+        log.append(f"start:{name}")
+        try:
+            await asyncio.sleep(delay)
+        except asyncio.CancelledError:
+            log.append(f"cancelled:{name}")
+            raise
+        if name.startswith("bad"):
+            log.append(f"fail:{name}")
+            raise ValueError(f"{name} failed")
+        log.append(f"end:{name}")
+        return f"data:{name}"
+
+
+    async def trace(runner, *args):
+        """Given: run `runner(*args, log)` and return both the result and the event log."""
+        log = []
+        result = await runner(*args, log)
+        return {"result": result, "log": log}
+
+
+    async def run_sequential(jobs, log):
+        results = []
+        for name, delay in jobs:
+            results.append(await fetch(name, delay, log))
+        return results
+
+
+    async def run_concurrent(jobs, log):
+        return await asyncio.gather(*(fetch(name, delay, log) for name, delay in jobs))
+
+
+    async def run_collect(jobs, log):
+        results = await asyncio.gather(
+            *(fetch(name, delay, log) for name, delay in jobs),
+            return_exceptions=True,
+        )
+        return [f"error: {r}" if isinstance(r, Exception) else r for r in results]
+
+
+    async def with_timeout(job, limit, log):
+        name, delay = job
+        try:
+            return await asyncio.wait_for(fetch(name, delay, log), limit)
+        except asyncio.TimeoutError:
+            return "timeout"
+  tests:
+    - name: "run_sequential finishes each job before starting the next"
+      expr: 'await trace(run_sequential, [("a", 0.04), ("b", 0.02)])'
+      expected: {"result": ["data:a", "data:b"], "log": ["start:a", "end:a", "start:b", "end:b"]}
+    - name: "run_concurrent starts every job before any job ends"
+      expr: 'await trace(run_concurrent, [("a", 0.04), ("b", 0.02), ("c", 0.06)])'
+      expected: {"result": ["data:a", "data:b", "data:c"], "log": ["start:a", "start:b", "start:c", "end:b", "end:a", "end:c"]}
+    - name: "run_concurrent returns results in job order, not finish order"
+      expr: 'await run_concurrent([("slow", 0.06), ("fast", 0.02)], [])'
+      expected: ["data:slow", "data:fast"]
+    - name: "run_sequential returns an empty list for no jobs"
+      expr: 'await run_sequential([], [])'
+      expected: []
+    - name: "run_concurrent returns an empty list for no jobs"
+      expr: 'await run_concurrent([], [])'
+      expected: []
+    - name: "run_collect keeps the good results and turns an exception into text"
+      expr: 'await trace(run_collect, [("a", 0.04), ("bad1", 0.02), ("c", 0.06)])'
+      expected: {"result": ["data:a", "error: bad1 failed", "data:c"], "log": ["start:a", "start:bad1", "start:c", "fail:bad1", "end:a", "end:c"]}
+    - name: "run_collect reports every failure when all jobs fail"
+      expr: 'await run_collect([("bad1", 0.04), ("bad2", 0.02)], [])'
+      expected: ["error: bad1 failed", "error: bad2 failed"]
+    - name: "with_timeout cancels a job that is too slow"
+      expr: 'await trace(with_timeout, ("slow", 0.5), 0.02)'
+      expected: {"result": "timeout", "log": ["start:slow", "cancelled:slow"]}
+    - name: "with_timeout returns the result of a job that finishes in time"
+      expr: 'await trace(with_timeout, ("quick", 0.02), 0.5)'
+      expected: {"result": "data:quick", "log": ["start:quick", "end:quick"]}
+  hints:
+    - "A coroutine only runs when it is awaited or scheduled as a task. For `run_sequential`, think of an ordinary loop over the jobs in which each call to `fetch` is awaited before the next iteration."
+    - "For `run_concurrent`, you need to hand every `fetch(...)` coroutine to a single asyncio function that runs awaitables together and keeps the results in the order given. It takes the awaitables as separate arguments."
+    - "For `run_collect`, the same function has a keyword argument that turns exceptions into ordinary entries of the result list. Afterwards, check each entry with `isinstance(item, Exception)` and build the `\"error: ...\"` text from it."
+    - "`run_concurrent`: `return await asyncio.gather(*(fetch(name, delay, log) for name, delay in jobs))`. `run_collect`: the same call with `return_exceptions=True`, then `[f\"error: {r}\" if isinstance(r, Exception) else r for r in results]`. `with_timeout`: `try: return await asyncio.wait_for(fetch(name, delay, log), limit)` and `except asyncio.TimeoutError: return \"timeout\"`."
+  guide:
+    - title: "The goal"
+      body_md: |
+        `async def` functions let one thread juggle many waiting jobs. While one job is waiting, the **event loop** runs another.
+        In this lab you will see the difference with your own eyes, as a list of events:
+
+        1. **`run_sequential`** awaits jobs one by one.
+        2. **`run_concurrent`** runs them together with `asyncio.gather`.
+        3. **`run_collect`** keeps going when a job fails.
+        4. **`with_timeout`** stops waiting for a job that is too slow.
+
+        This is a simulation: `fetch` sleeps briefly and writes to a list. No network is used.
+    - title: "Background: await, tasks and gather"
+      body_md: |
+        - Calling an `async def` function gives you a **coroutine object**. Nothing runs until it is awaited or wrapped in a **task**.
+        - `await x` pauses the current coroutine until `x` is done and lets the loop run other tasks meanwhile.
+        - `asyncio.gather(*aws)` wraps coroutines in tasks, runs them concurrently and returns a list of results in the order you gave them.
+        - With `return_exceptions=True`, `gather` puts exceptions into that list instead of raising the first one.
+        - `asyncio.wait_for(aw, timeout)` cancels `aw` and raises a timeout error when the limit passes. The cancelled coroutine sees `asyncio.CancelledError` at its `await`.
+    - title: "Approach, step by step"
+      body_md: |
+        Read the expected logs in the tests first; they tell the story.
+
+        - **Sequential:** the log reads `start:a end:a start:b end:b`. One job fully finishes before the next starts.
+        - **Concurrent:** the log reads `start:a start:b start:c` and only then the `end:` lines, ordered by delay (`b` is shortest). The results list still follows the job order.
+        - **Collect:** the same concurrent log, but one job logs `fail:` and its exception becomes the text `error: <message>`.
+        - **Timeout:** the log shows `cancelled:slow` and no `end:slow`. The slow job never finished.
+
+        Why is order a better test than time? Timing depends on the machine. The order in which delays expire does not.

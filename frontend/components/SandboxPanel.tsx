@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ApiError, completeSandbox, getSandboxSolution } from "@/lib/api";
+import { runPython, warmPython } from "@/lib/python-sandbox";
 import { runSandbox, type SandboxRunResult } from "@/lib/sandbox";
 import type { Sandbox } from "@/lib/types";
 import { SafeMarkdown } from "./SafeMarkdown";
@@ -70,6 +71,7 @@ export function SandboxPanel({
 }) {
   const [code, setCode] = useState(sandbox.starter_code);
   const [running, setRunning] = useState(false);
+  const [loadingPython, setLoadingPython] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [completed, setCompleted] = useState(alreadyCompleted);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -78,12 +80,23 @@ export function SandboxPanel({
   // Tab inserts spaces, but never traps the keyboard: Esc switches it off until the next keystroke.
   const tabInserts = useRef(true);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const isPython = sandbox.language === "python";
+  const indent = isPython ? "    " : "  ";
+
+  // Loading Python takes a few seconds; start as soon as the lab opens so the first Run is quick.
+  useEffect(() => {
+    if (isPython) warmPython();
+  }, [isPython]);
 
   async function execute(kind: Outcome["kind"]) {
     setRunning(true);
     setSaveError(null);
     try {
-      const result = await runSandbox(code, kind === "check" ? sandbox.tests : []);
+      const tests = kind === "check" ? sandbox.tests : [];
+      const result = isPython
+        ? await runPython(code, tests, { onLoading: () => setLoadingPython(true) })
+        : await runSandbox(code, tests);
+      setLoadingPython(false);
       setOutcome({ kind, result });
       const solved =
         kind === "check" && !result.error && result.results.length > 0 && result.results.every((r) => r.passed);
@@ -100,6 +113,7 @@ export function SandboxPanel({
       }
     } finally {
       setRunning(false);
+      setLoadingPython(false);
     }
   }
 
@@ -126,9 +140,11 @@ export function SandboxPanel({
       event.preventDefault();
       const el = event.currentTarget;
       const { selectionStart, selectionEnd, value } = el;
-      const next = `${value.slice(0, selectionStart)}  ${value.slice(selectionEnd)}`;
+      const next = `${value.slice(0, selectionStart)}${indent}${value.slice(selectionEnd)}`;
       setCode(next);
-      requestAnimationFrame(() => el.setSelectionRange(selectionStart + 2, selectionStart + 2));
+      requestAnimationFrame(() =>
+        el.setSelectionRange(selectionStart + indent.length, selectionStart + indent.length),
+      );
       return;
     }
     if (event.key !== "Tab" && event.key !== "Shift") tabInserts.current = true;
@@ -147,7 +163,7 @@ export function SandboxPanel({
 
       <div className="space-y-2">
         <label htmlFor="sandbox-code" className="font-bold">
-          Your code (JavaScript)
+          Your code ({isPython ? "Python" : "JavaScript"})
         </label>
         <textarea
           id="sandbox-code"
@@ -165,12 +181,13 @@ export function SandboxPanel({
         <p id="sandbox-editor-help" className="text-sm text-muted">
           Tab inserts spaces. To move to the next control, press Esc and then Tab. Ctrl+Enter checks your answer.
           Your code runs only in this browser tab, with no network access.
+          {isPython ? " Python loads once per visit (a few MB, then cached by your browser)." : ""}
         </p>
       </div>
 
       <div className="flex flex-wrap gap-3">
         <button type="button" className="btn" disabled={running} onClick={() => void execute("check")}>
-          {running ? "Running..." : "Check answer"}
+          {running ? (loadingPython ? "Loading Python..." : "Running...") : "Check answer"}
         </button>
         <button type="button" className="btn btn-secondary" disabled={running} onClick={() => void execute("run")}>
           Run

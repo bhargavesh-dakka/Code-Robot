@@ -18,7 +18,7 @@ EXPECTED_COUNTS = {
     "ai-security": 24,
     "deployment": 27,
 }
-LIVE_WORLDS = {"llms", "rag"}
+LIVE_WORLDS = {"python-foundations", "llms", "rag"}
 
 
 @pytest.fixture(scope="module")
@@ -220,3 +220,9 @@ def test_every_expanded_lesson_has_a_verified_sandbox_lab(catalog):
         assert len(sandbox.hints) >= 2, f"{lab.id}: needs at least 2 hints"
         assert "TODO" in sandbox.starter_code, f"{lab.id}: starter code should mark what to write"
         assert "TODO" not in sandbox.solution_code, lab.id
+
+
+def test_python_world_labs_are_python_sandboxes(catalog):
+    for concept_id in catalog.worlds["python-foundations"].concepts:
+        lab = catalog.labs[catalog.concepts[concept_id].lab]
+        assert lab.sandbox.language == "python", lab.id

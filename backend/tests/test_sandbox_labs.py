@@ -49,7 +49,7 @@ def test_lab_needs_steps_or_a_sandbox():
         ({"starter_code": "  "}, "starter and solution"),
         ({"solution_code": ""}, "starter and solution"),
         ({"tests": [SANDBOX["tests"][0], {"name": "x", "expr": " ", "expected": 1}]}, "name and an expression"),
-        ({"language": "python"}, "javascript"),
+        ({"language": "ruby"}, "javascript"),
     ],
 )
 def test_invalid_sandboxes_are_rejected(change, message):

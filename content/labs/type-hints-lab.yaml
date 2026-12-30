@@ -1,0 +1,186 @@
+id: type-hints-lab
+title: "Read type hints at runtime"
+concept_id: type-hints
+intro_md: |
+  Type hints are ordinary data that Python stores on your functions but never checks while the program runs.
+  In this lab you will write three small helpers that **read** those hints with `typing.get_type_hints` and `__annotations__`, the same raw material that type checkers and editors use.
+  Nothing here checks types for you: you are only introspecting the hints, which is exactly why a wrong call still runs.
+  The code runs in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    Implement **`type_name`**, **`signature_of`** and **`missing_hints`**. The sample functions `greet`, `shout`, `half` and `log` are already defined for the tests.
+    Press **Run** to print output, or **Check answer** to run the tests.
+  starter_code: |
+    import inspect
+    import types
+    from typing import Optional, Union, get_args, get_origin, get_type_hints
+
+
+    def greet(name: str, times: int = 1) -> str:
+        return "hi " + name * times
+
+
+    def shout(message: str) -> None:
+        print(message.upper())
+
+
+    def half(x: int):  # no return hint
+        return x / 2
+
+
+    def log(message):  # no hints at all
+        print(message)
+
+
+    # Step 1. Turn ONE hint into readable text.
+    # int -> "int", list[int] -> "list[int]", int | None -> "int | None",
+    # Optional[str] -> "str | None", type(None) -> "None"
+    def type_name(tp):
+        # TODO
+        return ""
+
+
+    # Step 2. Show a function's signature using its hints.
+    # signature_of(greet) -> "greet(name: str, times: int) -> str"
+    # A parameter without a hint is shown by its name only; no return hint means no arrow.
+    def signature_of(func):
+        # TODO
+        return ""
+
+
+    # Step 3. List what is missing, in order: parameter names first, then "return".
+    # missing_hints(half) -> ["return"]
+    def missing_hints(func):
+        # TODO
+        return []
+
+
+    # Hints are not enforced: this runs fine even though "ab" is not an int.
+    print(half(5), greet.__annotations__)
+  solution_code: |
+    import inspect
+    import types
+    from typing import Optional, Union, get_args, get_origin, get_type_hints
+
+
+    def greet(name: str, times: int = 1) -> str:
+        return "hi " + name * times
+
+
+    def shout(message: str) -> None:
+        print(message.upper())
+
+
+    def half(x: int):  # no return hint
+        return x / 2
+
+
+    def log(message):  # no hints at all
+        print(message)
+
+
+    def type_name(tp):
+        if tp is None or tp is type(None):
+            return "None"
+        origin = get_origin(tp)
+        if origin is None:
+            return tp.__name__
+        args = get_args(tp)
+        if origin is Union or origin is types.UnionType:
+            return " | ".join(type_name(arg) for arg in args)
+        return origin.__name__ + "[" + ", ".join(type_name(arg) for arg in args) + "]"
+
+
+    def signature_of(func):
+        hints = get_type_hints(func)
+        parts = []
+        for name in inspect.signature(func).parameters:
+            if name in hints:
+                parts.append(name + ": " + type_name(hints[name]))
+            else:
+                parts.append(name)
+        text = func.__name__ + "(" + ", ".join(parts) + ")"
+        if "return" in hints:
+            text += " -> " + type_name(hints["return"])
+        return text
+
+
+    def missing_hints(func):
+        annotations = func.__annotations__
+        missing = [name for name in inspect.signature(func).parameters if name not in annotations]
+        if "return" not in annotations:
+            missing.append("return")
+        return missing
+
+
+    print(half(5), greet.__annotations__)
+  tests:
+    - name: "type_name names a plain class and NoneType"
+      expr: '[type_name(int), type_name(type(None))]'
+      expected: ["int", "None"]
+    - name: "type_name shows a generic list with its item type"
+      expr: 'type_name(list[int])'
+      expected: "list[int]"
+    - name: "type_name handles nested generics with several arguments"
+      expr: 'type_name(dict[str, list[int]])'
+      expected: "dict[str, list[int]]"
+    - name: "type_name writes a union with a vertical bar"
+      expr: 'type_name(int | None)'
+      expected: "int | None"
+    - name: "type_name treats Optional[X] as X | None"
+      expr: 'type_name(Optional[str])'
+      expected: "str | None"
+    - name: "signature_of shows every hint and skips default values"
+      expr: 'signature_of(greet)'
+      expected: "greet(name: str, times: int) -> str"
+    - name: "signature_of shows a None return as None"
+      expr: 'signature_of(shout)'
+      expected: "shout(message: str) -> None"
+    - name: "signature_of leaves out missing hints and the arrow"
+      expr: '[signature_of(half), signature_of(log)]'
+      expected: ["half(x: int)", "log(message)"]
+    - name: "missing_hints lists unhinted parameters before return and is empty when complete"
+      expr: '[missing_hints(half), missing_hints(log), missing_hints(greet)]'
+      expected: [["return"], ["message", "return"], []]
+  hints:
+    - "`type_name` is the interesting one: hints can be nested (`dict[str, list[int]]`), which suggests recursion. `typing.get_origin` and `typing.get_args` take a hint apart."
+    - "Handle `None` and `type(None)` first. `get_origin` returns `None` for a plain class such as `int`, and then the class's own `__name__` is the answer. For `list[int]` the origin is `list` and the args are `(int,)`."
+    - "A union (`int | None` or `Optional[str]`) has an origin of `typing.Union` or `types.UnionType`, depending on the Python version, so check for both. For `signature_of` and `missing_hints`, `inspect.signature(func).parameters` gives the parameter names in order, and `get_type_hints` or `func.__annotations__` gives the hints."
+    - "Nearly the answer: a generic is `origin.__name__ + \"[\" + \", \".join(type_name(arg) for arg in args) + \"]\"`, and a union joins the argument names with `\" | \"`. In `signature_of`, add the `-> ...` part only when `\"return\"` is in the hints. `missing_hints` collects the parameter names that are not in `func.__annotations__`, then adds `\"return\"` if it is absent."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Python lets you write `def greet(name: str) -> str`, but it does not check that you pass a string. The hints are stored on the function and ignored at run time. Tools such as type checkers and editors read them instead.
+
+        You will write three helpers that read those stored hints:
+
+        1. **`type_name`** turns one hint object into text.
+        2. **`signature_of`** prints a function signature from its hints.
+        3. **`missing_hints`** lists what a function is still missing.
+    - title: "Background: where hints live"
+      body_md: |
+        - `func.__annotations__` is a plain dict: parameter name to hint, plus a `"return"` key if you wrote `-> ...`. Parameters without a hint are simply absent.
+        - `typing.get_type_hints(func)` is similar, but it also resolves hints written as strings and turns a `None` hint into the `NoneType` class.
+        - `typing.get_origin` and `typing.get_args` take a hint apart: for `list[int]` they give `list` and `(int,)`.
+        - `inspect.signature(func).parameters` lists the parameters in order, hinted or not.
+
+        ```python
+        def double(x: int) -> int:
+            return x * 2
+
+        print(double.__annotations__)  # {'x': <class 'int'>, 'return': <class 'int'>}
+        print(double("ab"))            # abab  (no error: hints are not enforced)
+        ```
+    - title: "Approach: step by step"
+      body_md: |
+        **`type_name`:** treat `None` and `NoneType` as the text `"None"`. If `get_origin(tp)` is `None`, the hint is a plain class and `tp.__name__` is enough. Otherwise it is built from other hints: a union becomes its parts joined by ` | `, and anything else becomes `origin[arg, arg]`. The parts are themselves hints, so call `type_name` on each (recursion).
+
+        **`signature_of`:** fetch the hints once, then walk the parameters in order. Write `name: type` when a hint exists and the bare name when it does not. Add the arrow only when `"return"` is in the hints.
+
+        **`missing_hints`:** a parameter is missing a hint when its name is not in `__annotations__`. Put `"return"` last.
+    - title: "A note on this simulation"
+      body_md: |
+        This is not a type checker. `type_name` and `signature_of` only read what the author wrote. A real checker such as mypy goes further and compares hints with how values are used, without running the code. The next lessons cover that.
+
+steps: []

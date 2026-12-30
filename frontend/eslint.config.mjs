@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "test-results/**",
     "e2e/.tmp/**",
+    "public/sandbox/pyodide/**", // vendored runtime copied by scripts/copy-pyodide.mjs
   ]),
 ]);
 

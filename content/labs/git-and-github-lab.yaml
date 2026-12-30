@@ -1,0 +1,194 @@
+id: git-and-github-lab
+title: "Commit graph explorer"
+concept_id: git-and-github
+intro_md: |
+  Git stores history as a graph of commits, where every commit points at its parent or parents. In this lab you model that graph with a plain Python dictionary and write the logic behind `git log`-style reachability, `git merge-base` and the "can this be a fast-forward?" decision.
+  **This lab is a small Python simulation of the idea. It is not real Git**: nothing here reads a repository, and real Git handles many cases the toy version ignores.
+  First answer three quick warm-up questions on the left, then write real Python in the sandbox on the right. Your code runs in your browser only.
+sandbox:
+  language: python
+  task_md: |
+    This is a **simulation** of Git's commit graph in plain Python, not real Git.
+    Implement **`ancestors`**, **`merge_base`**, **`can_fast_forward`** and **`plan_merge`** over a dictionary that maps each commit id to the list of its parents.
+    Press **Run** to try your code and see anything you `print`, or **Check answer** to run the tests.
+  starter_code: |
+    # A toy commit graph: each commit id maps to the list of its parent ids.
+    #
+    #   A---B---C-------F---G
+    #        \         /
+    #         D-------E        (X is an unrelated root commit)
+    #
+    # F is a merge commit with two parents: C and E. Do not edit this dictionary;
+    # the tests use it.
+    SAMPLE_HISTORY = {
+        "A": [],
+        "B": ["A"],
+        "C": ["B"],
+        "D": ["B"],
+        "E": ["D"],
+        "F": ["C", "E"],
+        "G": ["F"],
+        "X": [],
+    }
+
+    # Step 1. Return the SET of every commit reachable from `tip` by following parents,
+    # including `tip` itself. (This is what `git log <tip>` walks.)
+    def ancestors(commits, tip):
+        # TODO
+        return set()
+
+    # Step 2. Return the merge base of commits a and b: a common ancestor that is not
+    # an ancestor of any other common ancestor. If several qualify, return the one that
+    # sorts first. Return None if the commits share no ancestor.
+    def merge_base(commits, a, b):
+        # TODO
+        return None
+
+    # Step 3. Can `current` be fast-forwarded to `other`?
+    # True when current is an ancestor of other (in this toy, a commit counts as
+    # its own ancestor).
+    def can_fast_forward(commits, current, other):
+        # TODO
+        return False
+
+    # Step 4. Decide what merging `other` into `current` would do. Return a dict:
+    #   {"type": "up-to-date"}                      if other is already an ancestor of current
+    #   {"type": "fast-forward", "base": current}   if current is an ancestor of other
+    #   {"type": "three-way", "base": <merge base>} otherwise
+    def plan_merge(commits, current, other):
+        # TODO
+        return {}
+
+    print(sorted(ancestors(SAMPLE_HISTORY, "C")))
+  solution_code: |
+    SAMPLE_HISTORY = {
+        "A": [],
+        "B": ["A"],
+        "C": ["B"],
+        "D": ["B"],
+        "E": ["D"],
+        "F": ["C", "E"],
+        "G": ["F"],
+        "X": [],
+    }
+
+    def ancestors(commits, tip):
+        seen = set()
+        stack = [tip]
+        while stack:
+            commit = stack.pop()
+            if commit in seen:
+                continue
+            seen.add(commit)
+            stack.extend(commits[commit])
+        return seen
+
+    def merge_base(commits, a, b):
+        common = ancestors(commits, a) & ancestors(commits, b)
+        best = [
+            c for c in common
+            if not any(c != other and c in ancestors(commits, other) for other in common)
+        ]
+        return min(best) if best else None
+
+    def can_fast_forward(commits, current, other):
+        return current in ancestors(commits, other)
+
+    def plan_merge(commits, current, other):
+        if other in ancestors(commits, current):
+            return {"type": "up-to-date"}
+        if can_fast_forward(commits, current, other):
+            return {"type": "fast-forward", "base": current}
+        return {"type": "three-way", "base": merge_base(commits, current, other)}
+  tests:
+    - name: "ancestors follows parents back to the root"
+      expr: 'sorted(ancestors(SAMPLE_HISTORY, "C"))'
+      expected: ["A", "B", "C"]
+    - name: "ancestors follows both parents of a merge commit"
+      expr: 'sorted(ancestors(SAMPLE_HISTORY, "F"))'
+      expected: ["A", "B", "C", "D", "E", "F"]
+    - name: "ancestors of a root commit is just itself"
+      expr: 'sorted(ancestors(SAMPLE_HISTORY, "A"))'
+      expected: ["A"]
+    - name: "merge_base finds where two branches diverged"
+      expr: 'merge_base(SAMPLE_HISTORY, "C", "E")'
+      expected: "B"
+    - name: "merge_base handles an ancestor pair and unrelated histories"
+      expr: '[merge_base(SAMPLE_HISTORY, "C", "B"), merge_base(SAMPLE_HISTORY, "C", "X")]'
+      expected: ["B", null]
+    - name: "merge_base of a merge commit and one of its parents is that parent"
+      expr: 'merge_base(SAMPLE_HISTORY, "G", "E")'
+      expected: "E"
+    - name: "can_fast_forward is true only when current is behind other"
+      expr: '[can_fast_forward(SAMPLE_HISTORY, "B", "E"), can_fast_forward(SAMPLE_HISTORY, "C", "E"), can_fast_forward(SAMPLE_HISTORY, "E", "B")]'
+      expected: [true, false, false]
+    - name: "plan_merge needs a three-way merge when histories diverged"
+      expr: 'plan_merge(SAMPLE_HISTORY, "C", "E")'
+      expected: {"type": "three-way", "base": "B"}
+    - name: "plan_merge detects fast-forward and up-to-date"
+      expr: '[plan_merge(SAMPLE_HISTORY, "B", "E"), plan_merge(SAMPLE_HISTORY, "E", "B"), plan_merge(SAMPLE_HISTORY, "G", "G")]'
+      expected: [{"type": "fast-forward", "base": "B"}, {"type": "up-to-date"}, {"type": "up-to-date"}]
+  hints:
+    - "Every function builds on `ancestors`, so start there. It is a graph walk, and a commit reachable by two routes (through a merge commit) must only be counted once."
+    - "For `ancestors`, keep a set of commits you have already seen and a list of commits still to visit. For `merge_base`, the common ancestors are the commits reachable from both sides; which of those is the \"best\" one, according to the definition in the starter comment?"
+    - "`can_fast_forward` asks one yes/no question about the ancestors of `other`. In `plan_merge` the order of the checks matters: handle \"nothing to merge\" before the fast-forward case."
+    - "Nearly the answer: in `ancestors`, loop with `seen` and `stack`, popping a commit, skipping it if seen, adding it, and calling `stack.extend(commits[commit])`. `can_fast_forward` is `current in ancestors(commits, other)`. `plan_merge` returns up-to-date if `other in ancestors(commits, current)`, else fast-forward if `can_fast_forward(...)`, else three-way with `merge_base(commits, current, other)` as the base."
+  guide:
+    - title: "The goal"
+      body_md: |
+        Git does not store history as a straight list. Each commit points at its **parents**, so history is a graph. Questions such as "what is on this branch?", "where did these two branches split?" and "can this merge just move a pointer?" are all graph questions.
+
+        In this lab you answer them on a small dictionary, so the rules become concrete. **It is a simulation in plain Python, not real Git.** For example, real Git can have several equally good merge bases and has to resolve file conflicts, which this toy does not do.
+    - title: "Background: commits, branches and merges"
+      body_md: |
+        - A **commit** records a snapshot and points at its parent commit(s): none for the first commit, one for a normal commit, more than one for a merge commit.
+        - A **branch** is only a movable pointer to a commit. Merging `feature` into `main` asks how `main`'s commit and `feature`'s commit relate.
+        - If the commit you are on is a direct **ancestor** of the other one, Git can just move your pointer forward: a **fast-forward**.
+        - If the histories diverged, Git does a **three-way merge** using both tips and their **merge base** (the best common ancestor), and records a merge commit with two parents.
+    - title: "Approach: four small functions"
+      body_md: |
+        1. **`ancestors`** is a graph walk. Start at the tip, follow `commits[id]` to the parents, and remember what you have visited so a commit reachable twice (through a merge) is counted once.
+        2. **`merge_base`** builds on it: take the commits reachable from both sides, then discard any that is an ancestor of another common commit. What is left is the nearest common ancestor.
+        3. **`can_fast_forward`** is a single membership test on `ancestors`.
+        4. **`plan_merge`** combines the pieces. Order matters: test for "already contained" first, then fast-forward, then fall back to a three-way merge.
+    - title: "Check yourself"
+      body_md: |
+        Before running the tests, look at the diagram in the starter code. Predict the merge base of `C` and `E`, and whether merging `E` into `B` can fast-forward. Then compare with your functions' output using **Run** and `print`.
+steps:
+  - id: branch-is-a-pointer
+    prompt: "Complete the definition of a branch."
+    question:
+      id: q-lab-git-and-github-1
+      type: fill_blank
+      prompt: "In Git, a branch is a lightweight movable ___ to a commit."
+      accepted: [pointer, reference, ref]
+    mock_output: |
+      > main -> C
+      > feature -> E
+      > two names, each pointing at one commit
+      > (illustrative example)
+  - id: order-a-merge
+    prompt: "Put the decision for merging a branch in order."
+    question:
+      id: q-lab-git-and-github-2
+      type: ordering
+      prompt: "Arrange how a merge of `feature` into `main` is decided."
+      items:
+        - "Check whether main's commit is an ancestor of feature's commit"
+        - "If it is, only move the main pointer forward"
+        - "If it is not, find the common ancestor of the two histories"
+        - "Combine both sides in a merge commit with two parents"
+    mock_output: |
+      > main=C, feature=E
+      > C is not an ancestor of E -> merge base is B -> three-way merge
+      > (illustrative example)
+  - id: merge-commit-parents
+    prompt: "Name the kind of commit a three-way merge creates."
+    question:
+      id: q-lab-git-and-github-3
+      type: fill_blank
+      prompt: "A three-way merge records a new commit with more than one parent. It is called a ___ commit."
+      accepted: [merge, "merge commit"]
+    mock_output: |
+      > F: parents = [C, E]
+      > (illustrative example)
